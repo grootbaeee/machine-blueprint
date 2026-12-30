@@ -1,0 +1,6 @@
+node_modules/
+app/dist/
+app/engine/
+machine-profile.html
+machine-profile.pdf
+machine-profile.md

@@ -1,0 +1,3 @@
+# Boards whose BIOS gives wrong numbers, or whose limits were checked by hand.
+# pattern (extended regular expression, lower case, matched against maker and board name)|most RAM in GB|RAM slots|source
+huananzhi.*x99-t8d|256|8|the maker's manual

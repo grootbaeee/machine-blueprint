@@ -1,0 +1,17 @@
+{
+  "name": "machine-blueprint",
+  "productName": "Machine Blueprint",
+  "version": "0.1.0",
+  "description": "Scans this computer, draws its slots and wiring, saves a PDF and answers questions about it",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.3"
+  },
+  "license": "GPL-3.0-or-later",
+  "author": "grootbaeee"
+}

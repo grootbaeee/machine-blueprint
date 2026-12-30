@@ -1,0 +1,368 @@
+apple m1 ultra|819.2|Apple GPU family 7|FP32 FP16|FP8 INT8 FP4|||
+apple m1 max|409.6|Apple GPU family 7|FP32 FP16|FP8 INT8 FP4|||
+apple m1 pro|204.8|Apple GPU family 7|FP32 FP16|FP8 INT8 FP4|||
+apple m1([^0-9].*)?$|68.25|Apple GPU family 7|FP32 FP16|FP8 INT8 FP4|||
+apple m2 ultra|819.2|Apple GPU family 8|FP32 FP16|FP8 INT8 FP4|||
+apple m2 max|409.6|Apple GPU family 8|FP32 FP16|FP8 INT8 FP4|||
+apple m2 pro|204.8|Apple GPU family 8|FP32 FP16|FP8 INT8 FP4|||
+apple m2([^0-9].*)?$|102.4|Apple GPU family 8|FP32 FP16|FP8 INT8 FP4|||
+apple m3 ultra|819.2|Apple GPU family 9|FP32 FP16|FP8 INT8 FP4|||
+apple m3 max|307.2|Apple GPU family 9|FP32 FP16|FP8 INT8 FP4||30-core GPU; the 40-core GPU version (16-core CPU) has 410 GB/s|
+apple m3 pro|153.6|Apple GPU family 9|FP32 FP16|FP8 INT8 FP4|||
+apple m3([^0-9].*)?$|102.4|Apple GPU family 9|FP32 FP16|FP8 INT8 FP4|||
+apple m4 max|409.6|Apple GPU family 9|FP32 FP16|FP8 INT8 FP4||32-core GPU; the 40-core GPU version (16-core CPU) has 546 GB/s|
+apple m4 pro|273|Apple GPU family 9|FP32 FP16|FP8 INT8 FP4|||
+apple m4([^0-9].*)?$|120|Apple GPU family 9|FP32 FP16|FP8 INT8 FP4|||
+apple m5 ultra|1200|Apple GPU family 10|FP32 FP16 BF16||||
+apple m5 max|460.8|Apple GPU family 10|FP32 FP16 BF16|||32-core GPU; the 40-core GPU version has 614 GB/s|
+apple m5 pro|307.2|Apple GPU family 10|FP32 FP16 BF16||||
+apple m5([^0-9].*)?$|153.6|Apple GPU family 10|FP32 FP16 BF16||||
+apple m6 *([^0-9a-z ].*)?$|153.6|Apple GPU family 11|FP32 FP16 BF16|||16 GB RAM; with 24 or 32 GB RAM: 170 GB/s|
+apple a18 pro|60|Apple GPU family 9|FP32 FP16|FP8 INT8 FP4||MacBook Neo|
+arc.* a770m|512|Xe-HPG (Alchemist)|FP32 FP16 BF16 INT8|FP8 FP4||Laptop chip|16
+arc.* a770|512|Xe-HPG (Alchemist)|FP32 FP16 BF16 INT8|FP8 FP4||8 GB version; the 16 GB version has 560 GB/s|8/16
+arc.* a750|512|Xe-HPG (Alchemist)|FP32 FP16 BF16 INT8|FP8 FP4|||8
+arc.* a580|512|Xe-HPG (Alchemist)|FP32 FP16 BF16 INT8|FP8 FP4|||8
+arc.* a380|186|Xe-HPG (Alchemist)|FP32 FP16 BF16 INT8|FP8 FP4|||6
+arc.* a310|124|Xe-HPG (Alchemist)|FP32 FP16 BF16 INT8|FP8 FP4|||4
+arc.* a40([^0-9a-z].*)?$|192|Xe-HPG (Alchemist)|FP32 FP16 BF16 INT8|FP8 FP4|||6
+arc.* a50([^0-9a-z].*)?$|192|Xe-HPG (Alchemist)|FP32 FP16 BF16 INT8|FP8 FP4|||6
+arc.* a60([^0-9a-z].*)?$|384|Xe-HPG (Alchemist)|FP32 FP16 BF16 INT8|FP8 FP4|||12
+arc.* b580|456|Xe2 (Battlemage)|FP32 FP16 BF16 INT8|FP8 FP4|||12
+arc.* b570|380|Xe2 (Battlemage)|FP32 FP16 BF16 INT8|FP8 FP4|||10
+arc.* b70([^0-9a-z].*)?$|608|Xe2 (Battlemage)|FP32 FP16 BF16 INT8|FP8 FP4|||32
+arc.* b65([^0-9a-z].*)?$|608|Xe2 (Battlemage)|FP32 FP16 BF16 INT8|FP8 FP4|||32
+arc.* b60([^0-9a-z].*)?$|456|Xe2 (Battlemage)|FP32 FP16 BF16 INT8|FP8 FP4|||24
+arc.* b50([^0-9a-z].*)?$|224|Xe2 (Battlemage)|FP32 FP16 BF16 INT8|FP8 FP4|||16
+tesla v100s|1134|Volta|FP32 FP16 INT8|BF16 FP8 FP4|12.9|Passive cooling; no display output|32
+tesla v100[- ]fhhl|829.4|Volta|FP32 FP16 INT8|BF16 FP8 FP4|12.9|Passive cooling; no display output|16
+tesla v100[- ]sxm2[- ]16gb|900|Volta|FP32 FP16 INT8|BF16 FP8 FP4|12.9|SXM2 module: needs an adapter board; no display output|16
+tesla v100[- ]sxm2[- ]32gb|900|Volta|FP32 FP16 INT8|BF16 FP8 FP4|12.9|SXM2 module: needs an adapter board; no display output|32
+tesla v100[- ]pcie[- ]16gb|900|Volta|FP32 FP16 INT8|BF16 FP8 FP4|12.9|Passive cooling; no display output|16
+tesla v100[- ]pcie[- ]32gb|900|Volta|FP32 FP16 INT8|BF16 FP8 FP4|12.9|Passive cooling; no display output|32
+tesla v100|900|Volta|FP32 FP16 INT8|BF16 FP8 FP4|12.9|No display output|16/32
+tesla p100[- ]sxm2|732|Pascal GP100|FP32 FP16|BF16 FP8 INT8 FP4|12.9|SXM2 module: needs an adapter board; no display output|16
+tesla p100.*12gb|549|Pascal GP100|FP32 FP16|BF16 FP8 INT8 FP4|12.9|Passive cooling; no display output|12
+tesla p100.*16gb|732|Pascal GP100|FP32 FP16|BF16 FP8 INT8 FP4|12.9|Passive cooling; no display output|16
+tesla p100|549|Pascal GP100|FP32 FP16|BF16 FP8 INT8 FP4|12.9|12 GB version; the 16 GB version has 732 GB/s|12/16
+tesla p40|345.6|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|Passive cooling; no display output; FP16 very slow|24
+tesla p4([^0-9].*)?$|192|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|Passive cooling; no display output; FP16 very slow|8
+tesla m40 24gb|288|Maxwell|FP32|FP16 BF16 FP8 INT8 FP4|12.9|Passive cooling; no display output|24
+tesla m40|288|Maxwell|FP32|FP16 BF16 FP8 INT8 FP4|12.9|Passive cooling; no display output|12/24
+tesla m60|160|Maxwell|FP32|FP16 BF16 FP8 INT8 FP4|12.9|Two GPUs on one card; figures are per GPU|8
+tesla m10([^0-9].*)?$|83|Maxwell|FP32|FP16 BF16 FP8 INT8 FP4|12.9|Four GPUs on one card; figures are per GPU|8
+tesla k80|240|Kepler|FP32|FP16 BF16 FP8 INT8 FP4|11.8|Two GPUs on one card (figures per GPU); passive cooling|12
+tesla k40|288|Kepler|FP32|FP16 BF16 FP8 INT8 FP4|11.8|No display output|12
+tesla t4([^0-9].*)?$|320|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Passive cooling; no display output|16
+[^v][[ ]a2([^0-9a-z].*)?$|200|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Passive cooling; no display output|16
+[[ ]a16([^0-9a-z].*)?$|200|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Four GPUs on one card; figures are per GPU|16
+[[ ]a10([^0-9a-z].*)?$|600|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Passive cooling; no display output|24
+[[ ]a30([^0-9a-z].*)?$|933|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Passive cooling; no display output|24
+[[ ]a40([^0-9a-z].*)?$|696|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Passive cooling|48
+a100[- ]sxm4[- ]80gb|2039|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Server module: needs a special board; no display output|80
+a100[- ]sxm4[- ]40gb|1555|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Server module: needs a special board; no display output|40
+a100[- ]80gb[- ]pcie|1935|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Passive cooling; no display output|80
+a100[- ]pcie[- ]80gb|1935|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Passive cooling; no display output|80
+a100[- ]pcie[- ]40gb|1555|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Passive cooling; no display output|40
+[[ ]a100 *([^0-9a-z ].*)?$|1555|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|40 GB version; 80 GB versions have 1935 to 2039 GB/s|40/80
+[[ ]h100 nvl|3900|Hopper|FP32 FP16 BF16 FP8 INT8|FP4|current|Passive cooling; no display output|94
+[[ ]h100l|3900|Hopper|FP32 FP16 BF16 FP8 INT8|FP4|current|Passive cooling; no display output|94
+[[ ]h100 80gb hbm3|3350|Hopper|FP32 FP16 BF16 FP8 INT8|FP4|current|Server module: needs a special board; no display output|80
+[[ ]h100 sxm5 80gb|3350|Hopper|FP32 FP16 BF16 FP8 INT8|FP4|current|Server module: needs a special board; no display output|80
+[[ ]h100 pcie|2039|Hopper|FP32 FP16 BF16 FP8 INT8|FP4|current|Passive cooling; no display output|80
+[[ ]h100([^0-9a-z].*)?$|2039|Hopper|FP32 FP16 BF16 FP8 INT8|FP4|current|PCIe version; SXM5 has 3350 and NVL 3900 GB/s|64/80/94/96
+[[ ]h200|4800|Hopper|FP32 FP16 BF16 FP8 INT8|FP4|current|No display output|141
+[[ ]b200|8000|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|Server module: needs a special board; no display output|180
+[[ ]b300|8000|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|Server module: needs a special board; no display output|288
+gb300-252|7100|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|DGX Station|252
+[[ ]gb10 *([^0-9a-z ].*)?$|273|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|DGX Spark: memory is shared with the CPU|64/128
+rtx spark|300.8|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|PC chip: memory is shared with the CPU|
+[[ ]l40s|864|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current|Passive cooling|48
+[[ ]l40([^0-9a-z].*)?$|864|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current|Passive cooling|48
+[[ ]l4([^0-9a-z].*)?$|300|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current|Passive cooling; no display output|24
+rtx pro 6000 blackwell server|1597|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|Passive cooling|96
+rtx pro 6000 blackwell|1792|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||96
+rtx pro 5500 blackwell|1398|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||84
+rtx pro 5000 blackwell .*[lme][aom][bpx][-ite][loqd]|896|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|Laptop chip|24
+rtx pro 5000 blackwell / rtx|1344|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||48/72
+rtx pro 5000 72gb|1344|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||72
+rtx pro 5000 blackwell|1344|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||48
+rtx pro 4500 blackwell server|800|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|Passive cooling|32
+rtx pro 4500 blackwell|896|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||32
+rtx pro 4000 blackwell .*[lme][aom][bpx][-ite][loqd]|896|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|Laptop chip|16
+rtx pro 4000 blackwell sff|432|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||24
+rtx pro 4000 blackwell|672|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||24
+rtx pro 2000 blackwell .*[lme][aom][bpx][-ite][loqd]|448|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|Laptop chip|8
+rtx pro 2000 blackwell|288|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||16
+rtx 6000 ada|960|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||48
+rtx 5880 ada|960|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||48
+rtx 5000 ada .*[lme][aom][bpx][-ite][loqd]|576|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current|Laptop chip|16
+rtx 5000 ada|576|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||32
+rtx 4500 ada|432|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||24
+rtx 4000 sff ada|280|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||20
+rtx 4000 ada .*[lme][aom][bpx][-ite][loqd]|432|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current|Laptop chip|12
+rtx 4000 ada|360|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||20
+rtx 2000 ada .*[lme][aom][bpx][-ite][loqd]|256|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current|Laptop chip|8
+rtx 2000 ada|224|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||16
+rtx 2000 / 2000e ada|224|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current|Linux name also covers the RTX 2000E|16
+rtx a6000|768|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||48
+rtx a5500 .*[lme][aom][bpx][-ite][loqd]|512|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Laptop chip|16
+rtx a5500|768|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||24
+rtx a5000 .*[lme][aom][bpx][-ite][loqd]|448|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Laptop chip|16
+rtx a5000|768|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||24
+rtx a4500 .*[lme][aom][bpx][-ite][loqd]|512|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Laptop chip|16
+rtx a4500|640|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||20
+rtx a4000 .*[lme][aom][bpx][-ite][loqd]|384|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Laptop chip|8
+rtx a4000([^0-9a-z].*)?$|448|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||16
+rtx a2000 .*[lme][aom][bpx][-ite][loqd]|192|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Laptop chip|4/8
+rtx a2000 12gb|288|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||12
+rtx a2000|288|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||6
+quadro rtx 8000|672|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current||48
+quadro rtx 6000/8000|672|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current||24/48
+quadro rtx 6000|672|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current||24
+quadro rtx 5000 .*max-q|384|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Laptop chip|16
+quadro rtx 5000|448|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current||16
+quadro rtx 4000|416|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current||8
+quadro gv100|870|Volta|FP32 FP16 INT8|BF16 FP8 FP4|12.9||32
+quadro gp100|720|Pascal GP100|FP32 FP16|BF16 FP8 INT8 FP4|12.9||16
+quadro p6000|432|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|FP16 very slow|24
+quadro p5200|230.9|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|Laptop chip; FP16 very slow|16
+quadro p5000 mobile|192|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|Laptop chip; FP16 very slow|16
+quadro p5000|192|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|Laptop version; the desktop card has 288 GB/s|16
+quadro m6000 24gb|317|Maxwell|FP32|FP16 BF16 FP8 INT8 FP4|12.9||24
+quadro m6000|317|Maxwell|FP32|FP16 BF16 FP8 INT8 FP4|12.9||12
+titan rtx|672|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current||24
+titan v [cj]|868.4|Volta|FP32 FP16 INT8|BF16 FP8 FP4|12.9||32
+titan v|651.3|Volta|FP32 FP16 INT8|BF16 FP8 FP4|12.9||12
+titan xp|547.6|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|FP16 very slow|12
+gtx titan x|336.6|Maxwell|FP32|FP16 BF16 FP8 INT8 FP4|12.9||12
+titan x|480.4|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|FP16 very slow|12
+rtx 5090 .*[lme][aom][bpx][-ite][loqd]|896|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|Laptop chip|24
+rtx 5090 d v2|1344|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||24
+rtx 5090|1792|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||32
+rtx 5080 .*[lme][aom][bpx][-ite][loqd]|896|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|Laptop chip|16
+rtx 5080 *([^0-9a-z ].*)?$|960|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||16
+rtx 5070 ti .*[lme][aom][bpx][-ite][loqd]|672|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|Laptop chip|12
+rtx 5070 ti *([^0-9a-z ].*)?$|896|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||16
+rtx 5070 .*[lme][aom][bpx][-ite][loqd]|384|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|Laptop chip|8/12
+rtx 5070 *([^0-9a-z ].*)?$|672|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||12
+rtx 5060 ti|448|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||8/16
+rtx 5060 .*[lme][aom][bpx][-ite][loqd]|384|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|Laptop chip|8
+rtx 5060|448|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||8
+rtx 5050 .*[lme][aom][bpx][-ite][loqd]|384|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current|Laptop chip|8
+rtx 5050|320|Blackwell|FP32 FP16 BF16 FP8 INT8 FP4||current||8
+rtx 4090 .*[lme][aom][bpx][-ite][loqd]|448|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current|Slower version; the faster version has 576 GB/s|16
+rtx 4090|1008|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||24
+rtx 4080 .*[lme][aom][bpx][-ite][loqd]|336|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current|Slower version; the faster version has 432 GB/s|12
+rtx 4080 super|736.3|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||16
+rtx 4080|716.8|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||16
+rtx 4070 ti super|672.3|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||16
+rtx 4070 ti|504.2|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||12
+rtx 4070 super|504.2|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||12
+rtx 4070 .*[lme][aom][bpx][-ite][loqd]|224|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current|Slower version; the faster version has 256 GB/s|8
+rtx 4070|480|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current|GDDR6 version; the GDDR6X version has 504 GB/s|12
+rtx 4060 ti 16gb|288|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||16
+rtx 4060 ti|288|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||8/16
+rtx 4060 .*[lme][aom][bpx][-ite][loqd]|224|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current|Slower version; the faster version has 256 GB/s|8
+rtx 4060|272|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current||8
+rtx 4050|168|Ada Lovelace|FP32 FP16 BF16 FP8 INT8|FP4|current|Slower laptop version; the faster version has 192 GB/s|6
+rtx 3090 ti|1008.3|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||24
+rtx 3090|936.2|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||24
+rtx 3080 ti .*[lme][aom][bpx][-ite][loqd]|384|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Slower version; the faster version has 512 GB/s|16
+rtx 3080 ti 20gb|760.3|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||20
+rtx 3080 ti|912.4|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||12
+rtx 3080 .*[lme][aom][bpx][-ite][loqd]|384|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Slower version; the faster version has 448 GB/s|8/16
+rtx 3080 12gb|912.4|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||12
+rtx 3080|760.3|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|10 GB version; the 12 GB version has 912 GB/s|10/12
+rtx 3070 ti .*[lme][aom][bpx][-ite][loqd]|384|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Slower version; the faster version has 448 GB/s|8
+rtx 3070 ti|608.3|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||8
+rtx 3070 .*[lme][aom][bpx][-ite][loqd]|384|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Slower version; the faster version has 448 GB/s|8
+rtx 3070|448|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||8
+rtx 3060 ti gddr6x|608.3|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||8
+rtx 3060 ti|448|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|GDDR6 version; the GDDR6X version has 608 GB/s|8
+rtx 3060 .*[lme][aom][bpx][-ite][loqd]|288|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Slower version; the faster version has 336 GB/s|6
+rtx 3060 12gb|360|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||12
+rtx 3060 8gb|240|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||8
+rtx 3060|240|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|8 GB version; the common 12 GB version has 360 GB/s|8/12
+rtx 3050 ?ti|192|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Laptop chip|4
+rtx 3050 4gb .*[lme][aom][bpx][-ite][loqd]|176|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Slower version; the faster version has 192 GB/s|4
+rtx 3050 6gb .*[lme][aom][bpx][-ite][loqd]|132|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Slower version; the faster version has 168 GB/s|6
+rtx 3050 [lme][aom][bpx][-ite][loqd]|132|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|6 GB version; the 4 GB version has 176 to 192 GB/s|4/6
+rtx 3050 6gb|168|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||6
+rtx 3050 8gb|224|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||8
+rtx 3050 oem|224|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current||8
+rtx 3050 *([^0-9a-z ].*)?$|168|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|6 GB version; the 8 GB version has 224 GB/s|6/8
+rtx 2080 ti|616|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current||11
+rtx 2080 super .*max-q|352|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Laptop chip|8
+rtx 2080 super|448|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Laptop version; the desktop card has 496 GB/s|8
+rtx 2080 .*max-q|384|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Laptop chip|8
+rtx 2080 .*mobile|448|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Laptop chip|8
+rtx 2080|448|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current||8
+rtx 2070 super .*max-q|352|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Laptop chip; sources say 352 to 448 GB/s|8
+rtx 2070 super|448|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current||8
+rtx 2070 .*max-q|384|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Laptop chip|8
+rtx 2070 .*mobile|448|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Laptop chip|8
+rtx 2070|448|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current||8
+rtx 2060 super|448|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current||8
+rtx 2060 .*max-q|264|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Laptop chip|6
+rtx 2060 .*mobile|336|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Laptop chip|6
+rtx 2060 12gb|336|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current||12
+rtx 2060|336|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current||6/12
+rtx 2050|112|Ampere|FP32 FP16 BF16 INT8|FP8 FP4|current|Laptop chip|4
+gtx 1660 super|336|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|No tensor cores|6
+gtx 1660 ti .*[lme][aom][bpx][-ite][loqd]|288|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Laptop chip; no tensor cores|6
+gtx 1660 ti|288|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|No tensor cores|6
+gtx 1660|192.1|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|No tensor cores|6
+gtx 1650 super|192|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|No tensor cores|4
+gtx 1650 ti|192|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Laptop chip; no tensor cores|4
+gtx 1650 .*max-q|112|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|Laptop chip; no tensor cores|4
+gtx 1650|128|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|GDDR5 version; the GDDR6 version has 192 GB/s|4
+gtx 1630|96|Turing|FP32 FP16 INT8|BF16 FP8 FP4|current|No tensor cores|4
+gtx 1080 ti|484.4|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|FP16 very slow|11
+gtx 1080 .*[lme][aom][bpx][-ite][loqd]|320|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|Laptop chip; FP16 very slow|8
+gtx 1080|320.3|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|Later 11 Gbps version: 352 GB/s; FP16 very slow|8
+gtx 1070 ti|256.3|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|FP16 very slow|8
+gtx 1070 .*[lme][aom][bpx][-ite][loqd]|256|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|Laptop chip; FP16 very slow|8
+gtx 1070|256.3|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|FP16 very slow|8
+gtx 1060 .*[lme][aom][bpx][-ite][loqd]|192|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|Laptop chip; FP16 very slow|6
+gtx 1060 3gb|192.2|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|FP16 very slow|3
+gtx 1060 5gb|160.2|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|FP16 very slow|5
+gtx 1060 6gb|192.2|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|Rare 9 Gbps version: 217 GB/s; FP16 very slow|6
+gtx 1060|192.2|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|FP16 very slow|3/6
+gtx 1050 ti|112.1|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|FP16 very slow|4
+gtx 1050 3 ?gb|84.1|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|FP16 very slow|3
+gtx 1050 .*[lme][aom][bpx][-ite][loqd]|112|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|Laptop chip; FP16 very slow|
+gtx 1050|84.1|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|3 GB version; the 2 GB version has 112 GB/s|2/3
+gt 1030|16.8|Pascal|FP32 INT8|BF16 FP8 FP4|12.9|DDR4 version; the GDDR5 version has 48 GB/s|2
+rx 9070 ?/ ?9070 xt|432|RDNA 4|FP32 FP16 BF16 FP8 INT8|FP4||Linux name covers several cards: 432 to 640 GB/s|12/16
+rx 9050 ?/ ?9060 xt|144|RDNA 4|FP32 FP16 BF16 FP8 INT8|FP4||Linux name covers several cards: 144 to 320 GB/s|4/8/16
+rx 7900 xt/7900 xtx|576|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4||Linux name covers several cards: 576 to 960 GB/s|16/20/24
+rx 7700 xt ?/ ?7800 xt|432|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4||Linux name covers several cards: 432 to 624 GB/s|12/16
+rx 7600/7600 xt|256|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4||Linux name covers several cards: 256 to 288 GB/s|8/16
+rx 7700s/7600|256|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4||Linux name covers several cards: 256 to 288 GB/s|8
+rx 7600m/7600m xt|256|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4||Linux name covers several cards: 256 to 288 GB/s|8
+rx 6700/6700 xt|320|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Linux name covers several cards: 320 to 432 GB/s|10/12
+rx 6600/6600 xt|224|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Linux name covers several cards: 224 to 256 GB/s|8
+rx 6650 xt ?/ ?6700s|224|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Linux name covers several cards: 224 to 280 GB/s|8
+rx 6400 ?/ ?6500 xt|128|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Linux name covers several cards: 128 to 144 GB/s|4/8
+rx 5600 oem/5600 xt|288|RDNA 1 (Navi 10)|FP32 FP16|BF16 FP8 INT8 FP4||Linux name covers several cards: 288 to 448 GB/s|6/8
+rx 5500/5500m|192|RDNA 1 (Navi 14)|FP32 FP16 INT8|BF16 FP8 FP4||Linux name covers several cards: 192 to 224 GB/s|4/8
+rx 470/480|211|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4||Linux name covers several cards: 211 to 256 GB/s|4/8
+rx 460/560d|80|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4||Linux name covers several cards: 80 to 112 GB/s|2/4
+rx vega 56/64|409.6|GCN 5 (Vega)|FP32 FP16|BF16 FP8 INT8 FP4||Linux name covers several cards: 410 to 484 GB/s|8
+radeon pro vii/radeon instinct mi50|1024|GCN 5 (Vega 20)|FP32 FP16 INT8|BF16 FP8 FP4|||16/32
+radeon pro vega ii/radeon pro vega ii duo|1024|GCN 5 (Vega 20)|FP32 FP16 INT8|BF16 FP8 FP4||Linux name also covers the Duo with two GPUs|32
+radeon pro w6800x/radeon pro w6800x duo|512|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Linux name also covers the Duo with two GPUs|32
+radeon pro 5700 xt|384|RDNA 1 (Navi 10)|FP32 FP16|BF16 FP8 INT8 FP4|||16
+radeon pro 5700|384|RDNA 1 (Navi 10)|FP32 FP16|BF16 FP8 INT8 FP4|||8
+radeon pro 5600m|394|RDNA 1 (Navi 12)|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|8
+radeon pro 5500 xt|224|RDNA 1 (Navi 14)|FP32 FP16 INT8|BF16 FP8 FP4|||8
+radeon pro 5500m|192|RDNA 1 (Navi 14)|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|4/8
+radeon pro 5300m|192|RDNA 1 (Navi 14)|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|4
+radeon pro 5300|224|RDNA 1 (Navi 14)|FP32 FP16 INT8|BF16 FP8 FP4|||4
+radeon pro 580x|218.9|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4|||8
+radeon pro 580|217|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4|||8
+radeon pro 575x|217.6|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4|||4
+radeon pro 575|217|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4|||4
+radeon pro 570x|217.6|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4|||4
+radeon pro 570|217|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4|||4
+radeon pro 560x|94.08|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4|||4
+radeon pro 560|81.28|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4|||4
+radeon pro 555x|94.08|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4|||4
+radeon pro 555|81.6|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4|||2
+radeon pro 460|80|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4||Laptop chip|4
+radeon pro 455|80|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4||Laptop chip|2
+radeon pro 450|80|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4||Laptop chip|2
+radeon pro vega 64x|512|GCN 5 (Vega)|FP32 FP16|BF16 FP8 INT8 FP4|||16
+radeon pro vega 64|402.4|GCN 5 (Vega)|FP32 FP16|BF16 FP8 INT8 FP4|||16
+radeon pro vega 56|402.4|GCN 5 (Vega)|FP32 FP16|BF16 FP8 INT8 FP4|||8
+radeon pro vega 48|402.4|GCN 5 (Vega)|FP32 FP16|BF16 FP8 INT8 FP4|||8
+radeon pro vega 20|189.4|GCN 5 (Vega)|FP32 FP16|BF16 FP8 INT8 FP4||Laptop chip|4
+radeon pro vega ii duo|1024|GCN 5 (Vega 20)|FP32 FP16 INT8|BF16 FP8 FP4||Two GPUs on one card; figures are per GPU|32
+radeon pro vega ii|1024|GCN 5 (Vega 20)|FP32 FP16 INT8|BF16 FP8 FP4|||32
+radeon pro w6900x|512|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||32
+radeon pro w6800x duo|512|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Two GPUs on one card; figures are per GPU|32
+radeon pro w6800x|512|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||32
+radeon pro w6600x|256|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||8
+radeon pro w5700x|448|RDNA 1 (Navi 10)|FP32 FP16|BF16 FP8 INT8 FP4|||16
+radeon pro w5500x|224|RDNA 1 (Navi 14)|FP32 FP16 INT8|BF16 FP8 FP4|||8
+radeon ai pro r9[67]00|640|RDNA 4|FP32 FP16 BF16 FP8 INT8|FP4|||32
+radeon pro w7900([^0-9a-z].*)?$|864|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||48
+radeon pro w7800 48gb|864|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||48
+radeon pro w7800|576|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||32
+radeon pro w7700|576|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||16
+radeon pro wx 9100|484|GCN 5 (Vega)|FP32 FP16|BF16 FP8 INT8 FP4|||16
+radeon pro w6800|512|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||32
+radeon pro v620|512|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||32
+radeon pro vii|1024|GCN 5 (Vega 20)|FP32 FP16 INT8|BF16 FP8 FP4|||16
+radeon pro v340|484|GCN 5 (Vega)|FP32 FP16|BF16 FP8 INT8 FP4||Two GPUs on one card; figures are per GPU|16
+vega frontier|484|GCN 5 (Vega)|FP32 FP16|BF16 FP8 INT8 FP4|||16
+instinct mi355x|8000|CDNA 4|FP32 FP16 BF16 FP8 INT8 FP4|||Server module: needs a special board; no display output|288
+instinct mi350x|8000|CDNA 4|FP32 FP16 BF16 FP8 INT8 FP4|||Server module: needs a special board; no display output|288
+instinct mi325x|6000|CDNA 3|FP32 FP16 BF16 FP8 INT8|FP4||Server module: needs a special board; no display output|256
+instinct mi300x|5300|CDNA 3|FP32 FP16 BF16 FP8 INT8|FP4||Server module: needs a special board; no display output|192
+instinct mi300a|5300|CDNA 3|FP32 FP16 BF16 FP8 INT8|FP4||Memory is shared with the CPU|128
+instinct mi250|1638.4|CDNA 2|FP32 FP16 BF16 INT8|FP8 FP4||Two GPUs on one module; figures are per GPU|64
+instinct mi210|1638.4|CDNA 2|FP32 FP16 BF16 INT8|FP8 FP4||Passive cooling|64
+instinct mi100|1228.8|CDNA 1|FP32 FP16 BF16 INT8|FP8 FP4||Passive cooling|32
+instinct mi60|1024|GCN 5 (Vega 20)|FP32 FP16 INT8|BF16 FP8 FP4||Passive cooling|32
+instinct mi50|1024|GCN 5 (Vega 20)|FP32 FP16 INT8|BF16 FP8 FP4||Passive cooling|16/32
+instinct mi25|484|GCN 5 (Vega)|FP32 FP16|BF16 FP8 INT8 FP4||Passive cooling|16
+instinct mi8([^0-9].*)?$|512|GCN 3 (Fiji)|FP32 FP16|BF16 FP8 INT8 FP4||Passive cooling|4
+instinct mi6([^0-9].*)?$|224|GCN 4 (Polaris)|FP32 FP16|BF16 FP8 INT8 FP4||Passive cooling|16
+rx 9070 xt|640|RDNA 4|FP32 FP16 BF16 FP8 INT8|FP4|||16
+rx 9070 gre|432|RDNA 4|FP32 FP16 BF16 FP8 INT8|FP4|||12
+rx 9070|640|RDNA 4|FP32 FP16 BF16 FP8 INT8|FP4|||16
+rx 9060 xt|320|RDNA 4|FP32 FP16 BF16 FP8 INT8|FP4|||8/16
+rx 9060|288|RDNA 4|FP32 FP16 BF16 FP8 INT8|FP4|||8
+rx 9050|144|RDNA 4|FP32 FP16 BF16 FP8 INT8|FP4||4 GB version; the 8 GB version has 288 GB/s|4/8
+rx 7900 xtx|960|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||24
+rx 7900 xt|800|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||20
+rx 7900 gre|576|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||16
+rx 7900m|576|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4||Laptop chip|16
+rx 7800 xt|624|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||16
+rx 7800m|432|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4||Laptop chip|12
+rx 7700 xt|432|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||12
+rx 7700s|288|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4||Laptop chip|8
+rx 7700|624|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||16
+rx 7650 gre|288|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||8
+rx 7600 xt|288|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||16
+rx 7600m xt|288|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4||Laptop chip|8
+rx 7600m|256|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4||Laptop chip|8
+rx 7600s|256|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4||Laptop chip|8
+rx 7600|288|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||8
+rx 7400|173|RDNA 3|FP32 FP16 BF16 INT8|FP8 FP4|||8
+rx 6950 xt|576|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||16
+rx 6900 xt|512|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||16
+rx 6850m xt|432|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|12
+rx 6800m|384|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|12
+rx 6800s|256|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|8
+rx 6800|512|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||16
+rx 6750 xt|432|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||12
+rx 6750 gre 12gb|384|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||12
+rx 6750 gre|320|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||10 GB version; the 12 GB version has 384 GB/s|10/12
+rx 6700 xt|384|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||12
+rx 6700m|320|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|10
+rx 6700s|224|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|8
+rx 6700|320|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||10
+rx 6650 xt|280|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||8
+rx 6650m|256|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|8
+rx 6600 xt|256|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||8
+rx 6600m|224|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|8
+rx 6600s|224|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|4
+rx 6600|224|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||8
+rx 6550m|144|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|4
+rx 6550s|128|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|4
+rx 6500 xt|144|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||4/8
+rx 6500m|128|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|4
+rx 6450m|128|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4||Laptop chip|4
+rx 6400|128|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||4
+rx 6300|64|RDNA 2|FP32 FP16 INT8|BF16 FP8 FP4|||2
+rx 5700 xt|448|RDNA 1 (Navi 10)|FP32 FP16|BF16 FP8 INT8 FP4|||8
+rx 5700m|384|RDNA 1 (Navi 10)|FP32 FP16|BF16 FP8 INT8 FP4||Laptop chip|8
+rx 5700|448|RDNA 1 (Navi 10)|FP32 FP16|BF16 FP8 INT8 FP4|||8
+rx 5600 xt|288|RDNA 1 (Navi 10)|FP32 FP16|BF16 FP8 INT8 FP4||Slower version; the faster version has 336 GB/s|6
+rx 5500 xt|224|RDNA 1 (Navi 14)|FP32 FP16 INT8|BF16 FP8 FP4|||4/8
+radeon vii|1024|GCN 5 (Vega 20)|FP32 FP16 INT8|BF16 FP8 FP4|||16
+rx vega 64|483.8|GCN 5 (Vega)|FP32 FP16|BF16 FP8 INT8 FP4|||8
+rx vega 56|409.6|GCN 5 (Vega)|FP32 FP16|BF16 FP8 INT8 FP4|||8
