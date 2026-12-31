@@ -2078,11 +2078,15 @@ mo_join() { awk 'NF && !s[$0]++{r=r (r==""?"":", ") $0} END{print r}'; }   # lin
 mo_safe() { awk '{ if($0 ~ /(\047|\342\200\231)[sS]?([ )]|$)|iPhone|iPad|AirPods|Galaxy|Pixel/) print "a phone or wireless headset"; else print }'; }   # such names often hold the name of a person
 mo_days() { awk -v s="$1" 'BEGIN{ if(s=="") exit; d=int(s/86400); if(d<1) print "today"; else if(d==1) print "1 day ago"; else print d " days ago" }'; }
 mo_v() { local x; x=$(hl_t 4 "$@" 2>&1 </dev/null) || return 0; printf '%s\n' "$x" | head -8 | grep -oE '[0-9]+(\.[0-9]+)+' | head -1; }
+mo_lmp() { case $1 in 6|06) echo 4.0;; 7|07) echo 4.1;; 8|08) echo 4.2;; 9|09) echo 5.0;; a|A|0a|0A) echo 5.1;; b|B|0b|0B) echo 5.2;; c|C|0c|0C) echo 5.3;; d|D|0d|0D) echo 5.4;; e|E|0e|0E) echo 6.0;; esac; }   # the number a Bluetooth chip gives for its version
 mo_find() { # full path of a program; on a Mac never the stand-ins in /usr/bin that open an install window
   local d IFS=:
   for d in $PATH "$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.bun/bin" /opt/homebrew/bin /usr/local/bin; do
     [ -n "$MO_MAC" ] && [ "$d" = /usr/bin ] && continue
-    [ -f "$d/$1" ] && [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return; }; done; }
+    [ -f "$d/$1" ] && [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return; }; done
+  if [ -n "$MO_MAC" ] && [ "$1" = java ]; then for d in "${MAC_ROOT:-}"/Library/Java/JavaVirtualMachines/*/Contents/Home/bin/java; do [ -x "$d" ] && { printf '%s\n' "$d"; return; }; done; fi; }
+mo_apps() { # Folder name:Name ... : the apps of a Mac that are there, for all users or only for this one
+  local y a x; for y in "$@"; do for a in "${MAC_ROOT:-}/Applications/${y%%:*}.app" "$HOME/Applications/${y%%:*}.app"; do [ -d "$a" ] || continue; x=$(mac_app_version "$a"); case $x in inst*) x="";; esac; printf '%s\n' "${y#*:}${x:+ $x}"; break; done; done; }
 mo_sw() { # title, then Name:program ... : one line with all that are there, asked at the same time
   local t="$1" p i=0 r; shift
   r=$( { [ -n "$MO_EXTRA" ] && printf '%s\n' "$MO_EXTRA" | awk '{print "0\t" $0}'
@@ -2114,13 +2118,13 @@ mo_modes() { # connector|width|height|Hz now|best Hz at this size|HDR on, off or
     /Modes:/{ k=split($0,a," "); for(i=1;i<=k;i++) if(a[i] ~ /^[0-9]+:[0-9]+x[0-9]+@/){ s=a[i]; sub(/^[0-9]+:/,"",s); split(s,q,/[x@]/); r=q[3]; cur=(r ~ /\*/); gsub(/[*!]/,"",r); N++; W[N]=q[1]; H[N]=q[2]; F[N]=r+0; if(cur){ cw=q[1]; ch=q[2]; cr=r+0 } } for(i=1;i<=N;i++) if(W[i]==cw && H[i]==ch && F[i]>mr) mr=F[i]; N=0 }
     /HDR:/{ hd=$NF=="enabled"?"on":$NF=="disabled"?"off":$NF=="incapable"?"none":"" } END{ out() }')
   if [ -z "$x" ] && command -v gdbus >/dev/null 2>&1; then x=$(hl_t 5 gdbus call --session --dest org.gnome.Mutter.DisplayConfig --object-path /org/gnome/Mutter/DisplayConfig --method org.gnome.Mutter.DisplayConfig.GetCurrentState 2>/dev/null |
-    grep -oE "\(\('[^']*', '|\('[^']*', [0-9]+, [0-9]+, [0-9.]+, [0-9.]+, \[[^]]*\], \{[^}]*\}" | awk -F, '
+    grep -oE "\(\('[^']*', '|\('[^']*', [0-9]+, [0-9]+, [0-9.]+, [0-9.]+, \[[^]]*\], (@a\{sv\} )?\{[^}]*\}" | awk -F, '
     function out(){ if(c!="" && cw){ for(i=1;i<=N;i++) if(W[i]==cw && H[i]==ch && F[i]>mr) mr=F[i]; print c "|" cw "|" ch "|" cr "|" mr "|" } cw=N=mr=0 }
     /^\(\(/{ out(); c=$1; gsub(/[(\047]/,"",c); next } { N++; W[N]=$2+0; H[N]=$3+0; F[N]=$4+0; if($0 ~ /is-current[^,}]*true/){ cw=$2+0; ch=$3+0; cr=$4+0 } } END{ out() }'); fi
   if [ -z "$x" ] && command -v wlr-randr >/dev/null 2>&1; then x=$(hl_t 5 wlr-randr 2>/dev/null | awk '
     function out(){ if(c!="" && cw){ for(i=1;i<=N;i++) if(W[i]==cw && H[i]==ch && F[i]>mr) mr=F[i]; print c "|" cw "|" ch "|" cr "|" mr "|" } cw=N=mr=0 }
     /^[^ ]/{ out(); c=$1 } / px, /{ split($1,q,"x"); N++; W[N]=q[1]; H[N]=q[2]; F[N]=$3+0; if(/current/){ cw=q[1]; ch=q[2]; cr=$3+0 } } END{ out() }'); fi
-  if [ -z "$x" ] && [ "$XDG_SESSION_TYPE" = x11 ] && command -v xrandr >/dev/null 2>&1; then x=$(hl_t 5 xrandr 2>/dev/null | awk '
+  if [ -z "$x" ] && [ "$XDG_SESSION_TYPE" != wayland ] && [ -n "$DISPLAY" ] && command -v xrandr >/dev/null 2>&1; then x=$(hl_t 5 xrandr 2>/dev/null | awk '
     function out(){ if(c!="" && cw) print c "|" cw "|" ch "|" cr "|" mr "|"; cw=0 }
     /^[^ ]/{ out(); c=$2=="connected"?$1:""; next } /\*/{ split($1,q,/[xi]/); cw=q[1]; ch=q[2]; mr=0; for(i=2;i<=NF;i++){ r=$i+0; if($i ~ /\*/) cr=r; if(r>mr) mr=r } } END{ out() }'); fi
   printf '%s\n' "$x"; }
@@ -2128,14 +2132,14 @@ mo_screen_text() { awk -F'|' '{ t=$1; if($2) t=t (t==""?"":", ") $2 " inch"; if(
   if($5) t=t ", " int($5+0.5) " Hz"; if($6>$5+1) t=t " (this screen can do " int($6+0.5) " Hz at this resolution)"
   if($7=="on") t=t ", HDR supported, on"; else if($7=="off") t=t ", HDR supported, off"; else if($7=="none") t=t ", no HDR"; else if($7=="yes") t=t ", HDR supported"; print t }'; }
 more_linux() {
-  local R=${PROFILE_ROOT:-} f d c n=0 e m x y a b t modes MO_MAC="" MO_B="" MO_E="" vm=""
+  local R=${PROFILE_ROOT:-} one f d c n=0 e m x y a b t modes MO_MAC="" MO_B="" MO_E="" vm=""
   [ -r "$R/proc/cpuinfo" ] && grep -q '^flags.* hypervisor' "$R/proc/cpuinfo" && vm=1; grep -qi microsoft "$R/proc/version" 2>/dev/null && vm=1
   # screens
-  modes=$(mo_modes)
+  modes=$(mo_modes); one=0; for d in "$R"/sys/class/drm/card*-*; do rdv x "$d/status"; [ "$x" = connected ] && one=$((one+1)); done
   for d in "$R"/sys/class/drm/card*-*; do [ -r "$d/status" ] || continue; rdv x "$d/status"; [ "$x" = connected ] || continue
     c=${d##*/card}; c=${c#*-}; n=$((n+1)); e=$(mo_edid "$d/edid"); [ -n "$e" ] || e="||0"
     a=${e%%|*}; case $c in eDP*|LVDS*|DSI*) a="built-in screen";; esac; y=${e#*|}; b=${y#*|}; y=${y%%|*}
-    m=$(printf '%s\n' "$modes" | awk -F'|' -v c="$c" '$1==c{print; exit}'); rdv x "$d/modes"
+    m=$(printf '%s\n' "$modes" | awk -F'|' -v c="$c" -v one="$one" 'BEGIN{h=c; sub(/^HDMI-[A-Z]-/,"HDMI-",h); g=h; sub(/-/,"",g)} NF{n++; l=$0} $1==c||$1==h||$1==g{print; f=1; exit} END{if(!f && n==1 && one==1) print l}'); rdv x "$d/modes"
     if [ -n "$m" ]; then m=${m#*|}; t=${m##*|}; m=${m%|*}; else m="|||"; t=""; fi
     if [ "$b" != 1 ]; then [ "$t" = on ] || t=""; [ "$e" = "||0" ] || [ -n "$t" ] || t=none; elif [ -z "$t" ]; then t=yes; fi
     mo dev "Screen $n" "$(printf '%s|%s|%s|%s|%s\n' "$a" "$y" "$m" "$t" "$(printf '%s' "$x" | sed 's/x/ x /')" | mo_screen_text)"; done
@@ -2149,7 +2153,7 @@ more_linux() {
       END{ print be?"Wi-Fi 7 (802.11be)":ax?(six?"Wi-Fi 6E (802.11ax)":"Wi-Fi 6 (802.11ax)"):ac?"Wi-Fi 5 (802.11ac)":n?"Wi-Fi 4 (802.11n)":"" }'); mo dev "Wi-Fi" "${y:-yes, version not known}"; fi
   x=""; for f in "$R"/sys/class/bluetooth/hci*; do [ -e "$f" ] && x=1; done
   if [ -n "$x" ]; then y=""; command -v bluetoothctl >/dev/null 2>&1 && y=$(hl_t 3 bluetoothctl show 2>/dev/null </dev/null | sed -n 's/^[[:space:]]*Version: 0x\([0-9a-fA-F]*\).*/\1/p' | head -1)
-    y=$(case $y in (06) echo 4.0;; (07) echo 4.1;; (08) echo 4.2;; (09) echo 5.0;; (0a|0A) echo 5.1;; (0b|0B) echo 5.2;; (0c|0C) echo 5.3;; (0d|0D) echo 5.4;; (0e|0E) echo 6.0;; esac); mo dev "Bluetooth" "${y:-yes, version not known}"; fi
+    y=$(mo_lmp "$y"); mo dev "Bluetooth" "${y:-yes, version not known}"; fi
   # camera and sound
   mo dev "Camera" "$(for d in "$R"/sys/class/video4linux/video*; do rdv x "$d/name"; [ -n "$x" ] || continue; case $(readlink -f "$d/device/subsystem" 2>/dev/null)$x in (*usb*|*[Cc]am*) printf '%s\n' "${x%%:*}";; esac; done | mo_safe | mo_join)"
   for a in "playback:Sound output" "capture:Microphone input"; do
@@ -2163,7 +2167,9 @@ more_linux() {
     if [ -n "$x" ]; then mo sys TPM "$x"; elif [ -d "$R/sys/class/dmi/id" ]; then mo sys TPM "not found or switched off"; fi; fi
   # graphics support
   x=""; for f in "$R"/usr/lib/*/libvulkan.so.1.* "$R"/usr/lib64/libvulkan.so.1.* "$R"/usr/lib/libvulkan.so.1.*; do [ -e "$f" ] && { x=${f##*libvulkan.so.}; break; }; done
-  if [ -n "$x" ] && command -v vulkaninfo >/dev/null 2>&1; then y=$(hl_t 6 vulkaninfo --summary 2>/dev/null | sed -n 's/^.*deviceName *= *//p'); [ -n "$y" ] && ! printf '%s\n' "$y" | grep -qv llvmpipe && x="$x, but no graphics card answers right now"; fi
+  if [ -n "$x" ]; then y=""; command -v vulkaninfo >/dev/null 2>&1 && y=$(hl_t 6 vulkaninfo --summary 2>/dev/null)
+    a=$(printf '%s\n' "$y" | awk '/apiVersion/{v=$NF; gsub(/[()]/,"",v)} /deviceName/ && !/llvmpipe/ && v!=""{print v; exit}')
+    if [ -n "$a" ]; then x=$a; elif printf '%s\n' "$y" | grep -q llvmpipe; then x="installed, but no graphics card answers right now"; else x="installed, version of the graphics card not known"; fi; fi
   mo gfx Vulkan "${x:-not installed}"
   command -v glxinfo >/dev/null 2>&1 && { y=$(hl_t 6 glxinfo -B 2>/dev/null); x=$(printf '%s\n' "$y" | sed -n 's/.*Max core profile version: \([0-9.]*\).*/\1/p; s/^OpenGL core profile version string: \([0-9.]*\).*/\1/p' | head -1); [ -n "$x" ] && printf '%s\n' "$y" | grep -q 'renderer string: llvmpipe' && x="$x, done by the processor, not by a graphics card"; mo gfx OpenGL "$x"; }
   # programs; Flatpak apps are asked once
@@ -2174,13 +2180,13 @@ more_linux() {
 
 # ---- Mac ----
 more_mac() {
-  local t x y n a MO_MAC=1 MO_B="" MO_E="" vm=0 A="${MAC_ROOT:-}/Applications"
+  local t x y n a MO_MAC=1 MO_B="" MO_E="" vm=0
   [ "$(sysctl -n kern.hv_vmm_present 2>/dev/null)" = 1 ] && vm=1
   t=$(mac_run 12 system_profiler -timeout 10 SPDisplaysDataType SPPowerDataType SPBluetoothDataType SPAirPortDataType SPCameraDataType SPAudioDataType SPiBridgeDataType) || :
   # what AppKit says about each screen: name|most pictures per second|brighter than normal white possible
   n=$(mac_run 5 osascript -l JavaScript -e 'ObjC.import("AppKit"); var r=[], s=$.NSScreen.screens; for (var i=0;i<s.count;i++){ var q=s.objectAtIndex(i), f=0, h=0; try{f=q.maximumFramesPerSecond}catch(e){} try{h=q.maximumPotentialExtendedDynamicRangeColorComponentValue}catch(e){} r.push(ObjC.unwrap(q.localizedName)+"|"+f+"|"+h) } r.join("\n")') || :
   { printf '%s\n' "$n" | awk 'NF{print "NS|" $0}'; printf '%s\n' "$t"; } | awk '
-    function out(  o,s){ if(res!=""){ N++; s=builtin?"built-in screen":nm; o=s ", " res; if(hz) o=o ", " int(hz+0.5) " Hz"; k=nm; if(!(k in F) && nns==1) k=one
+    function out(  o,s,j){ if(res!=""){ N++; s=builtin?"built-in screen":nm; o=s ", " res; if(hz) o=o ", " int(hz+0.5) " Hz"; k=nm; if(!(k in F) && s=="built-in screen") for(j in F) if(j ~ /Built-[Ii]n/) k=j; if(!(k in F) && nns==1) k=one
       if(F[k]>0){ if(!hz) o=o ", up to " F[k] " Hz"; else if(F[k]>hz+1) o=o " (this screen can do " F[k] " Hz)" } if(E[k]>1) o=o ", HDR supported"; print "more\tdev\tScreen " N "\t" o } res=hz=""; builtin=0 }
     /^NS\|/{ split($0,q,"|"); F[q[2]]=q[3]+0; E[q[2]]=q[4]+0; one=q[2]; nns++; next }
     /^[^ ].*:$/{ out(); sec=$0; ind=0; next } sec !~ /^Graphics/{ next }
@@ -2191,7 +2197,7 @@ more_mac() {
   mo dev Battery "$(printf '%s\n' "$t" | awk '/^[^ ]/{s=$0} s ~ /^Power/ && /Cycle Count:/{c=$NF} s ~ /^Power/ && /Maximum Capacity:/{m=$NF} s ~ /^Power/ && /Condition:/{k=$0; sub(/.*Condition: */,"",k)} END{ if(m!="") r=m " of its original capacity"; if(c!="") r=r (r==""?"":", ") c " charge cycles"; if(k!="") r=r (r==""?"":", ") "macOS says: " k; print r }')"
   x=$(printf '%s\n' "$t" | sed -n 's/^ *Supported PHY Modes: *//p' | head -1); y=$(printf '%s\n' "$t" | grep -c '^ *Supported Channels:.*6GHz')
   case $x in *be*) x="Wi-Fi 7 (802.11be)";; *ax*) x="Wi-Fi 6 (802.11ax)"; [ "$y" -gt 0 ] && x="Wi-Fi 6E (802.11ax)";; *ac*) x="Wi-Fi 5 (802.11ac)";; *n*) x="Wi-Fi 4 (802.11n)";; *) x="";; esac; mo dev Wi-Fi "$x"
-  if printf '%s\n' "$t" | grep -qE '^ *Bluetooth Controller:|Bluetooth Low Energy Supported|^ *Chipset: *BCM'; then x=$(printf '%s\n' "$t" | sed -nE 's/^ *(LMP Version|Bluetooth Core Spec): *([0-9.]+).*/\2/p' | head -1); mo dev Bluetooth "${x:-yes, version not known}"; fi
+  if printf '%s\n' "$t" | grep -qE '^ *Bluetooth Controller:|Bluetooth Low Energy Supported|^ *Chipset: *BCM'; then x=$(printf '%s\n' "$t" | sed -nE 's/^ *(LMP Version|Bluetooth Core Spec): *([0-9]+\.[0-9]+).*/\2/p' | head -1); [ -n "$x" ] || x=$(mo_lmp "$(printf '%s\n' "$t" | sed -nE 's/^ *LMP Version: *0x([0-9a-fA-F]+).*/\1/p' | head -1)"); mo dev Bluetooth "${x:-yes, version not known}"; fi
   mo dev Camera "$(printf '%s\n' "$t" | awk '/^[^ ]/{s=$0; next} s ~ /^Camera/ && /^    [^ ].*:$/{ gsub(/^ +|:$/,""); print }' | mo_safe | mo_join)"
   for a in "Output:Sound output" "Input:Microphone input"; do mo dev "${a#*:}" "$(printf '%s\n' "$t" | awk -v k="${a%%:*} Channels:" 'function out(){ if(hit && n !~ /^Null Audio/) print (bt?"a phone or wireless headset":n); hit=bt=0 }
     /^[^ ]/{out(); s=$0; next} s ~ /^Audio/ && /^        [^ ].*:$/{ out(); n=$0; gsub(/^ +|:$/,"",n) } s ~ /^Audio/ && index($0,k){ hit=1 } s ~ /^Audio/ && /Transport: *Bluetooth/{ bt=1 } END{ out() }' | mo_safe | mo_join)"; done
@@ -2199,10 +2205,10 @@ more_mac() {
   if [ $vm = 0 ]; then x=$(printf '%s\n' "$t" | sed -n 's/^ *Secure Boot: *//p' | head -1); mo sys "Secure Boot" "$x"
     if [ "$(uname -m)" = arm64 ] || printf '%s\n' "$t" | grep -q 'Apple T[12]'; then mo sys TPM "none, Macs use the Secure Enclave of Apple for this"; fi; fi
   x="not installed (macOS itself uses Metal)"; for y in "${MAC_ROOT:-}"/opt/homebrew/lib/libMoltenVK.dylib "${MAC_ROOT:-}"/usr/local/lib/libMoltenVK.dylib; do [ -e "$y" ] && x="through MoltenVK"; done; mo gfx Vulkan "$x"
-  MO_B=$(for y in "Safari:Safari" "Google Chrome:Chrome" "Firefox:Firefox" "Microsoft Edge:Edge" "Brave Browser:Brave" "Arc:Arc" "Opera:Opera" "Vivaldi:Vivaldi"; do [ -d "$A/${y%%:*}.app" ] && { x=$(mac_app_version "$A/${y%%:*}.app"); case $x in (inst*) x="";; esac; printf '%s\n' "${y#*:}${x:+ $x}"; }; done | mo_join)
-  MO_E=$(for y in "Xcode:Xcode" "Visual Studio Code:VS Code" "Cursor:Cursor" "Windsurf:Windsurf" "Zed:Zed" "IntelliJ IDEA:IntelliJ IDEA" "PyCharm:PyCharm" "CLion:CLion" "WebStorm:WebStorm"; do [ -d "$A/${y%%:*}.app" ] && { x=$(mac_app_version "$A/${y%%:*}.app"); case $x in (inst*) x="";; esac; printf '%s\n' "${y#*:}${x:+ $x}"; }; done)
+  MO_B=$(mo_apps "Safari:Safari" "Google Chrome:Chrome" "Firefox:Firefox" "Microsoft Edge:Edge" "Brave Browser:Brave" "Arc:Arc" "Opera:Opera" "Vivaldi:Vivaldi" | mo_join)
+  MO_E=$(mo_apps "Xcode:Xcode" "Visual Studio Code:VS Code" "Cursor:Cursor" "Windsurf:Windsurf" "Zed:Zed" "IntelliJ IDEA:IntelliJ IDEA" "IntelliJ IDEA CE:IntelliJ IDEA CE" "PyCharm:PyCharm" "PyCharm CE:PyCharm CE" "CLion:CLion" "WebStorm:WebStorm")
   mo_programs; }
-mo_safe_line() { awk -F'\t' 'BEGIN{OFS="\t"} { if($4 ~ /(\047|\342\200\231)[sS] /) sub(/^[^,]*,/,"a screen,",$4); print }'; }
+mo_safe_line() { awk -F'\t' 'BEGIN{OFS="\t"} { if($4 ~ /(\047|\342\200\231)[sS]? |iPhone|iPad|MacBook/) sub(/^[^,]*,/,"a screen,",$4); print }'; }
 
 # ===================== REPORT =====================
 # Turns the facts into a text for an AI. Every rule below works only with facts that were read, so nothing is claimed twice or guessed.

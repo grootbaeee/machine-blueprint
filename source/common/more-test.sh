@@ -28,7 +28,7 @@ put $r/proc/asound/cards " 1 [Yeti           ]: USB-Audio - Alex's Yeti"; put $r
 00-06: DMIC (*) :  : capture 1
 01-00: USB Audio : USB Audio : playback 1 : capture 1"
 fake $N gdbus <<'X'
-(uint32 7, [(('eDP-1', 'BOE', '0x0a1b', '0x00000000'), [('2560x1440@165.003', 2560, 1440, 165.00312805175781, 1.25, [1.0, 1.25], {'is-preferred': <true>}), ('2560x1440@60.001', 2560, 1440, 60.000999450683594, 1.25, [1.0, 1.25], {'is-current': <true>})], {'is-builtin': <true>, 'display-name': <'Built-in display'>}), (('DP-3', 'DEL', 'DELL U2723QE', 'SERIAL99'), [('3840x2160@59.997', 3840, 2160, 59.996623992919922, 1.5, [1.0, 1.5], {'is-current': <true>, 'is-preferred': <true>})], {'is-builtin': <false>})], [(0, 0, 1.25, uint32 0, true, [('eDP-1', 'BOE', '0x0a1b', '0x0')], @a{sv} {})], {})
+(uint32 7, [(('eDP-1', 'BOE', '0x0a1b', '0x00000000'), [('2560x1440@165.003', 2560, 1440, 165.00312805175781, 1.25, [1.0, 1.25], @a{sv} {}), ('2560x1440@60.001', 2560, 1440, 60.000999450683594, 1.25, [1.0, 1.25], {'is-current': <true>})], {'is-builtin': <true>, 'display-name': <'Built-in display'>}), (('DP-3', 'DEL', 'DELL U2723QE', 'SERIAL99'), [('3840x2160@59.997', 3840, 2160, 59.996623992919922, 1.5, [1.0, 1.5], {'is-current': <true>, 'is-preferred': <true>})], {'is-builtin': <false>})], [(0, 0, 1.25, uint32 0, true, [('eDP-1', 'BOE', '0x0a1b', '0x0')], @a{sv} {})], {})
 X
 fake $N iw <<'X'
 	Band 1:
@@ -69,8 +69,17 @@ DP-3 connected primary 2560x1440+0+0 (normal left inverted right x axis y axis) 
    1920x1080     60.00
 HDMI-A-1 disconnected (normal left inverted right x axis y axis)
 X
-O=$(run $N more_linux XDG_SESSION_TYPE=x11); has "more|dev|Screen 1|DELL U2723QE, 27 inch, 2560 x 1440, 60 Hz (this screen can do 144 Hz at this resolution), HDR supported"
-O=$(run $N more_linux); has "more|dev|Screen 1|DELL U2723QE, 27 inch, best size 2560 x 1440, the current one is not known, HDR supported"
+O=$(run $N more_linux DISPLAY=:0); has "more|dev|Screen 1|DELL U2723QE, 27 inch, 2560 x 1440, 60 Hz (this screen can do 144 Hz at this resolution), HDR supported"
+mv "$T/$r/sys/class/drm/card1-DP-3" "$T/$r/sys/class/drm/card1-HDMI-A-3"; sed -i 's/^DP-3/HDMI-3/' "$T/$N/bin/xrandr"   # X11 calls HDMI-A-3 HDMI-3
+O=$(run $N more_linux DISPLAY=:0); has "more|dev|Screen 1|DELL U2723QE, 27 inch, 2560 x 1440, 60 Hz (this screen can do 144 Hz at this resolution), HDR supported"
+printf '#!/bin/sh\nexit 0\n' >"$T/$N/bin/vulkaninfo"; mkdir -p "$T/$r/usr/lib64"; : >"$T/$r/usr/lib64/libvulkan.so.1.4.341"
+fake $N vulkaninfo <<'X'
+	apiVersion         = 4206830 (1.3.238)
+	deviceName         = Intel(R) UHD Graphics 620
+	apiVersion         = 1.4.354
+	deviceName         = llvmpipe (LLVM 22.1.2, 256 bits)
+X
+O=$(run $N more_linux); has "more|gfx|Vulkan|1.3.238"; has "more|dev|Screen 1|DELL U2723QE, 27 inch, best size 2560 x 1440, the current one is not known, HDR supported"
 # nothing readable: no crash, no guesses
 N=empty; mkdir -p "$T/empty/bin" "$T/empty/root"; O=$(run $N more_linux); not "error\|not found:\|Screen\|Battery"; has "sw|Browsers|not installed"
 # Mac laptop
@@ -108,6 +117,7 @@ Bluetooth:
           Address: AA:BB:CC:DD:EE:FF
           State: On
           Chipset: BCM_4378
+          LMP Version: 0x8 (0x8)
       Connected:
           Alex’s AirPods:
               Address: 11:22:33:44:55:66
@@ -158,13 +168,14 @@ Controller:
       Secure Boot: Full Security
 X
 fake $N osascript <<'X'
-Built-in Retina Display|60|2
+Built-in Retina Display|120|2
 LG HDR 4K|144|1
 X
 fake $N sysctl <<<"{ sec = $(( $(date +%s) - 700000 )), usec = 1 } Mon"; fake $N defaults <<<"26.2"; printf '#!/bin/sh\necho arm64\n' >"$T/mac/bin/uname"; chmod +x "$T/mac/bin/uname"
+J="$T/mac/root/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin"; mkdir -p "$J" "$T/mac/root/Applications/PyCharm CE.app"; printf '#!/bin/sh\necho openjdk version \\"21.0.9\\" >&2\n' >"$J/java"; chmod +x "$J/java"
 O=$(run $N more_mac)
-has "more|dev|Screen 1|built-in screen, 2560 x 1600"; has "more|dev|Screen 2|LG HDR 4K, 3840 x 2160, 60 Hz (this screen can do 144 Hz)"
-has "more|dev|Battery|88% of its original capacity, 214 charge cycles, macOS says: Normal"; has "more|dev|Wi-Fi|Wi-Fi 6 (802.11ax)"; has "more|dev|Bluetooth|yes, version not known"
+has "more|dev|Screen 1|built-in screen, 2560 x 1600, up to 120 Hz, HDR supported"; has "more|dev|Screen 2|LG HDR 4K, 3840 x 2160, 60 Hz (this screen can do 144 Hz)"
+has "more|dev|Battery|88% of its original capacity, 214 charge cycles, macOS says: Normal"; has "more|dev|Wi-Fi|Wi-Fi 6 (802.11ax)"; has "more|dev|Bluetooth|4.2"
 has "more|dev|Camera|FaceTime HD Camera, a phone or wireless headset"; has "more|dev|Sound output|MacBook Air Speakers, a phone or wireless headset"; has "more|dev|Microphone input|MacBook Air Microphone"
-has "more|sys|Last restart|8 days ago"; has "more|sys|Secure Boot|Full Security"; has "sw|Browsers|Safari 26.2"; has "sw|Code editors|VS Code 26.2"; not "alex\|berta\|null audio\|secretnet\|AA:BB\|11:22"
+has "more|sys|Last restart|8 days ago"; has "more|sys|Secure Boot|Full Security"; has "sw|Browsers|Safari 26.2"; has "sw|Code editors|PyCharm CE 26.2, VS Code 26.2"; has "sw|More developer tools|Java 21.0.9"; not "alex\|berta\|null audio\|secretnet\|AA:BB\|11:22"
 [ $bad = 0 ] && echo "PASS: screens, battery, wireless and programs" || { echo "--- last output"; printf '%s\n' "$O"; }; exit $bad
