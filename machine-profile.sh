@@ -394,7 +394,31 @@ TABLE
 }
 
 board_table() { cat <<'TABLE'
-huananzhi.*x99-t8d|256|8|the maker's manual
+huananzhi.*x99-t8d|256|8|the maker's manual|
+thinkpad t480 \(|32|2|Lenovo|The second, smaller NVMe drive of this laptop sits in the slot of the mobile network card, so only one of the two fits.
+thinkpad t14 gen 1 .*; amd|24 or 32|1|Lenovo|
+thinkpad t14 gen 1 .*; intel|40 or 48|1|Lenovo|
+thinkpad t14 gen 4 .*; amd||0|Lenovo|
+thinkpad t14 gen 5 \(|64|2|Lenovo|
+legion slim 7 16aph8|32|1|Lenovo|
+yoga 7 2-in-1 14iml9||0|Lenovo|The drive slot of this laptop takes the short M.2 2242 size, not the usual 2280.
+ideapad 5 2-in-1 16ahp9||0|Lenovo|The drive slot of this laptop takes the short M.2 2242 size, not the usual 2280.
+dell.* latitude 3410 |32|2|Dell|
+dell.* inspiron (15 )?5509 |32|2|Dell|
+alienware m15 r3 ||0|Dell|
+hp probook 450 15\.6 inch g10 |32|2|HP|
+zenbook.*ux3405[cm]a||0|ASUS|
+asus.*fa507n[uv]r[^a-z]|64|2|ASUS|
+asus.*fa507[nx][iuv][^a-z]|32|2|ASUS|
+rog strix b550-f gaming wifi ii *[,;]|128|4|ASUS|A drive in M.2_2 turns off the SATA ports 5 and 6.
+prime z790-p wifi *[,;]|192|4|ASUS|
+prime z790-p wifi d4 *[,;]|128|4|ASUS|
+tuf gaming x870-plus wifi *[,;]|256|4|ASUS|A drive in M.2_2 slows the graphics slot PCIEX16(G5) to x8, and one in M.2_4 turns off the slot PCIEX16(G4).
+prime x870-p *[,;]|256|4|ASUS|A drive in M.2_3 turns off the slots PCIEX16(G4)_1 and _2, and using SATA port 1 or 2 turns off M.2_4.
+prime x870-p-csm *[,;]|256|4|ASUS|A drive in M.2_3 turns off the slots PCIEX16(G4)_1 and _2, and using SATA port 1 or 2 turns off M.2_4.
+prime x870-p wifi *[,;]|256|4|ASUS|A drive in M.2_2 turns off the slot PCIEX16(G4)_1, one in M.2_3 turns off PCIEX16(G4)_2 and _3, and using SATA port 1 or 2 turns off M.2_4.
+x870 max gaming wifi7 *[,;]|256|4|ASUS|Using a USB4 port turns off M.2_2, and a card in PCIEX16(G3) turns off the SATA ports 3 and 4. Both can be changed in the BIOS.
+x870 ayw gaming wifi w *[,;]|256|4|ASUS|Using a USB4 port turns off M.2_2, and a card in PCIEX16(G3) turns off the SATA ports 3 and 4. Both can be changed in the BIOS.
 TABLE
 }
 
@@ -3351,16 +3375,25 @@ LIST
 }
 
 # ===================== BOARDS WITH CHECKED LIMITS =====================
-mp_boards() { # facts on stdin: puts the checked RAM limit of a known board in place of the BIOS number
+mp_boards() { # facts on stdin: adds what the maker says about a known computer, in place of the BIOS number
   { board_table | sed 's/^/spec|/'; cat; } | awk '
-    /^spec\|/{ split($0,a,"|"); n++; pa[n]=a[2]; mx[n]=a[3]; so[n]=a[5]; next }
+    /^spec\|/{ split($0,a,"|"); n++; pa[n]=a[2]; mx[n]=a[3]; sl[n]=a[4]; so[n]=a[5]; no[n]=a[6]; next }
     BEGIN{ FS=OFS="\t" }
-    { $0=$0 }
-    $1=="machine"{ b=tolower($3 " " $5); for(i=1;i<=n && !k;i++) if(b ~ pa[i]) k=i }
-    k && $1=="ramtotal"{ $6=mx[k] }
-    k && $1=="unknown" && $2 ~ /^Most RAM the board takes/{ next }
-    k && $1=="upgrade" && $2=="RAM"{ sub(/, (most GB not known: the BIOS number is wrong here, so look up the board|the BIOS claims up to [0-9.]+ GB, check the maker.s manual)$/,"",$4); $4=$4 ", up to " mx[k] " GB according to " so[k] }
-    { print }'
+    { $0=$0; L[++m]=$0 }
+    $1=="machine"{ b=tolower($3 " ; " $5) }
+    $1=="cpu" && c==""{ c=tolower($3) }
+    $1=="ramtotal"{ have=$2+0 }
+    END{ b=b " ; " c " ;"; for(i=1;i<=n && !k;i++) if(b ~ pa[i]) k=i
+      if(k){ top=mx[k]; x=top; sub(/^.* /,"",x); if(x!="" && have>x+0) top="" }   # it already holds more than the list says: the list is wrong
+      for(i=1;i<=m;i++){ $0=L[i]
+        if(k && top!=""){
+          if($1=="ramtotal" && top ~ /^[0-9]+$/) $6=top
+          if($1=="unknown" && $2 ~ /^Most RAM the board takes/) continue
+          if($1=="upgrade" && $2=="RAM" && $3!="soldered"){ if($3=="unknown"){ $3=sl[k]==1?"partly":"replaceable"; $4=sl[k] (sl[k]==1?" slot":" slots") }
+            sub(/, (most GB not known: the BIOS number is wrong here, so look up the board|the BIOS claims up to [0-9.]+ GB, check the maker.s manual)$/,"",$4); $4=$4 ", up to " top " GB" (top ~ / /?", depending on the version,":"") " according to " so[k] } }
+        if(k && sl[k]=="0" && $1=="upgrade" && $2=="RAM" && $3=="unknown"){ $3="soldered"; $4="soldered, according to " so[k] }
+        print }
+      if(k && no[k]!="") print "note","limit",no[k] " (" so[k] ")" }'
 }
 
 # ===================== START =====================

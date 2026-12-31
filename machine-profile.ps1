@@ -388,7 +388,31 @@ rx vega 56|409.6|GCN 5 (Vega)|FP32 FP16|BF16 FP8 INT8 FP4|||8
 '@ -split "`r?`n"
 
 $BoardTable = @'
-huananzhi.*x99-t8d|256|8|the maker's manual
+huananzhi.*x99-t8d|256|8|the maker's manual|
+thinkpad t480 \(|32|2|Lenovo|The second, smaller NVMe drive of this laptop sits in the slot of the mobile network card, so only one of the two fits.
+thinkpad t14 gen 1 .*; amd|24 or 32|1|Lenovo|
+thinkpad t14 gen 1 .*; intel|40 or 48|1|Lenovo|
+thinkpad t14 gen 4 .*; amd||0|Lenovo|
+thinkpad t14 gen 5 \(|64|2|Lenovo|
+legion slim 7 16aph8|32|1|Lenovo|
+yoga 7 2-in-1 14iml9||0|Lenovo|The drive slot of this laptop takes the short M.2 2242 size, not the usual 2280.
+ideapad 5 2-in-1 16ahp9||0|Lenovo|The drive slot of this laptop takes the short M.2 2242 size, not the usual 2280.
+dell.* latitude 3410 |32|2|Dell|
+dell.* inspiron (15 )?5509 |32|2|Dell|
+alienware m15 r3 ||0|Dell|
+hp probook 450 15\.6 inch g10 |32|2|HP|
+zenbook.*ux3405[cm]a||0|ASUS|
+asus.*fa507n[uv]r[^a-z]|64|2|ASUS|
+asus.*fa507[nx][iuv][^a-z]|32|2|ASUS|
+rog strix b550-f gaming wifi ii *[,;]|128|4|ASUS|A drive in M.2_2 turns off the SATA ports 5 and 6.
+prime z790-p wifi *[,;]|192|4|ASUS|
+prime z790-p wifi d4 *[,;]|128|4|ASUS|
+tuf gaming x870-plus wifi *[,;]|256|4|ASUS|A drive in M.2_2 slows the graphics slot PCIEX16(G5) to x8, and one in M.2_4 turns off the slot PCIEX16(G4).
+prime x870-p *[,;]|256|4|ASUS|A drive in M.2_3 turns off the slots PCIEX16(G4)_1 and _2, and using SATA port 1 or 2 turns off M.2_4.
+prime x870-p-csm *[,;]|256|4|ASUS|A drive in M.2_3 turns off the slots PCIEX16(G4)_1 and _2, and using SATA port 1 or 2 turns off M.2_4.
+prime x870-p wifi *[,;]|256|4|ASUS|A drive in M.2_2 turns off the slot PCIEX16(G4)_1, one in M.2_3 turns off PCIEX16(G4)_2 and _3, and using SATA port 1 or 2 turns off M.2_4.
+x870 max gaming wifi7 *[,;]|256|4|ASUS|Using a USB4 port turns off M.2_2, and a card in PCIEX16(G3) turns off the SATA ports 3 and 4. Both can be changed in the BIOS.
+x870 ayw gaming wifi w *[,;]|256|4|ASUS|Using a USB4 port turns off M.2_2, and a card in PCIEX16(G3) turns off the SATA ports 3 and 4. Both can be changed in the BIOS.
 '@ -split "`r?`n"
 
 # ===================== WINDOWS =====================
@@ -3543,16 +3567,33 @@ function Write-MpPdf([string]$FactText, [string]$ReportText) {
 }
 
 # ===================== BOARDS WITH CHECKED LIMITS =====================
-function Set-MpBoard([string[]]$Lines) {   # puts the checked RAM limit of a known board in place of the BIOS number
-  $k = $null
-  foreach ($l in $Lines) { $f = $l.Split("`t"); if ($f[0] -eq 'machine' -and $f.Count -gt 4) { $b = ($f[2] + ' ' + $f[4]).ToLowerInvariant(); foreach ($t in $BoardTable) { $c = $t.Split('|'); if (-not $k -and $c.Count -ge 4 -and $b -match $c[0]) { $k = $c } } } }
-  if (-not $k) { return $Lines }
+function Set-MpBoard([string[]]$Lines) {   # adds what the maker says about a known computer, in place of the BIOS number
+  $k = $null; $b = ''; $cpu = ''; $have = 0.0; $inv = [Globalization.CultureInfo]::InvariantCulture
   foreach ($l in $Lines) {
     $f = $l.Split("`t")
-    if ($f[0] -eq 'ramtotal' -and $f.Count -gt 5) { $f[5] = $k[1] }
-    if ($f[0] -eq 'upgrade' -and $f[1] -eq 'RAM' -and $f.Count -gt 3) { $f[3] = ($f[3] -replace ", the BIOS claims up to [0-9.]+ GB, check the maker's manual$", '') + ", up to $($k[1]) GB according to $($k[3])" }
+    if ($f[0] -eq 'machine' -and $f.Count -gt 4) { $b = $f[2] + ' ; ' + $f[4] }
+    if ($f[0] -eq 'cpu' -and -not $cpu -and $f.Count -gt 2) { $cpu = $f[2] }
+    if ($f[0] -eq 'ramtotal' -and $f.Count -gt 1) { [void][double]::TryParse($f[1], [Globalization.NumberStyles]::Float, $inv, [ref]$have) }
+  }
+  $b = "$b ; $cpu ;".ToLowerInvariant()
+  foreach ($t in $BoardTable) { $c = $t.Split('|'); if (-not $k -and $c.Count -ge 5 -and $b -match $c[0]) { $k = $c } }
+  if (-not $k) { return $Lines }
+  $top = $k[1]; if ($top -and $have -gt [double]($top -replace '^.* ', '')) { $top = '' }   # it already holds more than the list says: the list is wrong
+  foreach ($l in $Lines) {
+    $f = $l.Split("`t"); $ram = $f[0] -eq 'upgrade' -and $f[1] -eq 'RAM' -and $f.Count -gt 3
+    if ($top) {
+      if ($f[0] -eq 'ramtotal' -and $f.Count -gt 5 -and $top -match '^[0-9]+$') { $f[5] = $top }
+      if ($f[0] -eq 'unknown' -and $f[1] -like 'Most RAM the board takes*') { continue }
+      if ($ram -and $f[2] -ne 'soldered') {
+        if ($f[2] -eq 'unknown') { if ($k[2] -eq '1') { $f[2] = 'partly'; $f[3] = '1 slot' } else { $f[2] = 'replaceable'; $f[3] = "$($k[2]) slots" } }
+        $v = ''; if ($top -match ' ') { $v = ', depending on the version,' }
+        $f[3] = ($f[3] -replace ", (most GB not known: the BIOS number is wrong here, so look up the board|the BIOS claims up to [0-9.]+ GB, check the maker's manual)$", '') + ", up to $top GB$v according to $($k[3])"
+      }
+    }
+    if ($ram -and $k[2] -eq '0' -and $f[2] -eq 'unknown') { $f[2] = 'soldered'; $f[3] = "soldered, according to $($k[3])" }
     $f -join "`t"
   }
+  if ($k[4]) { "note`tlimit`t$($k[4]) ($($k[3]))" }
 }
 
 # ===================== START =====================

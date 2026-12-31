@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tests common/more.sh with made-up computers: laptop on GNOME, wlroots, X11, a Mac laptop. No real hardware is asked.
 cd "$(dirname "$0")/.." || exit 1; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; bad=0
-B32=${OLD_BASH:-bash}   # set OLD_BASH to a bash 3.2 to check that Macs can read it
+B32=${OLD_BASH:-$(command -v bash)}   # set OLD_BASH to a bash 3.2 to check that Macs can read it
 mkdir "$T/base"; for x in awk sed grep sort head tail tr cut cat readlink od timeout sh ls date uname sleep wc; do p=$(command -v $x) && ln -s "$(readlink -f "$p")" "$T/base/$x"; done
 fake() { mkdir -p "$T/$1/bin"; { echo '#!/bin/sh'; echo "cat <<'X'"; cat; echo X; } >"$T/$1/bin/$2"; chmod +x "$T/$1/bin/$2"; }
 put() { mkdir -p "$(dirname "$T/$1")"; printf '%s\n' "$2" >"$T/$1"; }

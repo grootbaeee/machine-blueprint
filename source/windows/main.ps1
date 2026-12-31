@@ -72,16 +72,33 @@ function Write-MpPdf([string]$FactText, [string]$ReportText) {
 }
 
 # ===================== BOARDS WITH CHECKED LIMITS =====================
-function Set-MpBoard([string[]]$Lines) {   # puts the checked RAM limit of a known board in place of the BIOS number
-  $k = $null
-  foreach ($l in $Lines) { $f = $l.Split("`t"); if ($f[0] -eq 'machine' -and $f.Count -gt 4) { $b = ($f[2] + ' ' + $f[4]).ToLowerInvariant(); foreach ($t in $BoardTable) { $c = $t.Split('|'); if (-not $k -and $c.Count -ge 4 -and $b -match $c[0]) { $k = $c } } } }
-  if (-not $k) { return $Lines }
+function Set-MpBoard([string[]]$Lines) {   # adds what the maker says about a known computer, in place of the BIOS number
+  $k = $null; $b = ''; $cpu = ''; $have = 0.0; $inv = [Globalization.CultureInfo]::InvariantCulture
   foreach ($l in $Lines) {
     $f = $l.Split("`t")
-    if ($f[0] -eq 'ramtotal' -and $f.Count -gt 5) { $f[5] = $k[1] }
-    if ($f[0] -eq 'upgrade' -and $f[1] -eq 'RAM' -and $f.Count -gt 3) { $f[3] = ($f[3] -replace ", the BIOS claims up to [0-9.]+ GB, check the maker's manual$", '') + ", up to $($k[1]) GB according to $($k[3])" }
+    if ($f[0] -eq 'machine' -and $f.Count -gt 4) { $b = $f[2] + ' ; ' + $f[4] }
+    if ($f[0] -eq 'cpu' -and -not $cpu -and $f.Count -gt 2) { $cpu = $f[2] }
+    if ($f[0] -eq 'ramtotal' -and $f.Count -gt 1) { [void][double]::TryParse($f[1], [Globalization.NumberStyles]::Float, $inv, [ref]$have) }
+  }
+  $b = "$b ; $cpu ;".ToLowerInvariant()
+  foreach ($t in $BoardTable) { $c = $t.Split('|'); if (-not $k -and $c.Count -ge 5 -and $b -match $c[0]) { $k = $c } }
+  if (-not $k) { return $Lines }
+  $top = $k[1]; if ($top -and $have -gt [double]($top -replace '^.* ', '')) { $top = '' }   # it already holds more than the list says: the list is wrong
+  foreach ($l in $Lines) {
+    $f = $l.Split("`t"); $ram = $f[0] -eq 'upgrade' -and $f[1] -eq 'RAM' -and $f.Count -gt 3
+    if ($top) {
+      if ($f[0] -eq 'ramtotal' -and $f.Count -gt 5 -and $top -match '^[0-9]+$') { $f[5] = $top }
+      if ($f[0] -eq 'unknown' -and $f[1] -like 'Most RAM the board takes*') { continue }
+      if ($ram -and $f[2] -ne 'soldered') {
+        if ($f[2] -eq 'unknown') { if ($k[2] -eq '1') { $f[2] = 'partly'; $f[3] = '1 slot' } else { $f[2] = 'replaceable'; $f[3] = "$($k[2]) slots" } }
+        $v = ''; if ($top -match ' ') { $v = ', depending on the version,' }
+        $f[3] = ($f[3] -replace ", (most GB not known: the BIOS number is wrong here, so look up the board|the BIOS claims up to [0-9.]+ GB, check the maker's manual)$", '') + ", up to $top GB$v according to $($k[3])"
+      }
+    }
+    if ($ram -and $k[2] -eq '0' -and $f[2] -eq 'unknown') { $f[2] = 'soldered'; $f[3] = "soldered, according to $($k[3])" }
     $f -join "`t"
   }
+  if ($k[4]) { "note`tlimit`t$($k[4]) ($($k[3]))" }
 }
 
 # ===================== START =====================

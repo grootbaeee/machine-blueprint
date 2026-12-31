@@ -1,3 +1,28 @@
-# Boards whose BIOS gives wrong numbers, or whose limits were checked by hand.
-# pattern (extended regular expression, lower case, matched against maker and board name)|most RAM in GB|RAM slots|source
-huananzhi.*x99-t8d|256|8|the maker's manual
+# Computers and boards whose limits were read on the maker's own page (checked 31 December 2026, see sources.md).
+# pattern|most RAM in GB (a number, or a text such as "24 or 32"; empty if it is all soldered)|RAM slots, 0 = soldered|source|what turns something else off
+# The pattern is an extended regular expression in lower case without the sign that separates the fields. It is matched against: computer name ; board name, version ; processor
+huananzhi.*x99-t8d|256|8|the maker's manual|
+thinkpad t480 \(|32|2|Lenovo|The second, smaller NVMe drive of this laptop sits in the slot of the mobile network card, so only one of the two fits.
+thinkpad t14 gen 1 .*; amd|24 or 32|1|Lenovo|
+thinkpad t14 gen 1 .*; intel|40 or 48|1|Lenovo|
+thinkpad t14 gen 4 .*; amd||0|Lenovo|
+thinkpad t14 gen 5 \(|64|2|Lenovo|
+legion slim 7 16aph8|32|1|Lenovo|
+yoga 7 2-in-1 14iml9||0|Lenovo|The drive slot of this laptop takes the short M.2 2242 size, not the usual 2280.
+ideapad 5 2-in-1 16ahp9||0|Lenovo|The drive slot of this laptop takes the short M.2 2242 size, not the usual 2280.
+dell.* latitude 3410 |32|2|Dell|
+dell.* inspiron (15 )?5509 |32|2|Dell|
+alienware m15 r3 ||0|Dell|
+hp probook 450 15\.6 inch g10 |32|2|HP|
+zenbook.*ux3405[cm]a||0|ASUS|
+asus.*fa507n[uv]r[^a-z]|64|2|ASUS|
+asus.*fa507[nx][iuv][^a-z]|32|2|ASUS|
+rog strix b550-f gaming wifi ii *[,;]|128|4|ASUS|A drive in M.2_2 turns off the SATA ports 5 and 6.
+prime z790-p wifi *[,;]|192|4|ASUS|
+prime z790-p wifi d4 *[,;]|128|4|ASUS|
+tuf gaming x870-plus wifi *[,;]|256|4|ASUS|A drive in M.2_2 slows the graphics slot PCIEX16(G5) to x8, and one in M.2_4 turns off the slot PCIEX16(G4).
+prime x870-p *[,;]|256|4|ASUS|A drive in M.2_3 turns off the slots PCIEX16(G4)_1 and _2, and using SATA port 1 or 2 turns off M.2_4.
+prime x870-p-csm *[,;]|256|4|ASUS|A drive in M.2_3 turns off the slots PCIEX16(G4)_1 and _2, and using SATA port 1 or 2 turns off M.2_4.
+prime x870-p wifi *[,;]|256|4|ASUS|A drive in M.2_2 turns off the slot PCIEX16(G4)_1, one in M.2_3 turns off PCIEX16(G4)_2 and _3, and using SATA port 1 or 2 turns off M.2_4.
+x870 max gaming wifi7 *[,;]|256|4|ASUS|Using a USB4 port turns off M.2_2, and a card in PCIEX16(G3) turns off the SATA ports 3 and 4. Both can be changed in the BIOS.
+x870 ayw gaming wifi w *[,;]|256|4|ASUS|Using a USB4 port turns off M.2_2, and a card in PCIEX16(G3) turns off the SATA ports 3 and 4. Both can be changed in the BIOS.

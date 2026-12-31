@@ -88,16 +88,25 @@ LIST
 }
 
 # ===================== BOARDS WITH CHECKED LIMITS =====================
-mp_boards() { # facts on stdin: puts the checked RAM limit of a known board in place of the BIOS number
+mp_boards() { # facts on stdin: adds what the maker says about a known computer, in place of the BIOS number
   { board_table | sed 's/^/spec|/'; cat; } | awk '
-    /^spec\|/{ split($0,a,"|"); n++; pa[n]=a[2]; mx[n]=a[3]; so[n]=a[5]; next }
+    /^spec\|/{ split($0,a,"|"); n++; pa[n]=a[2]; mx[n]=a[3]; sl[n]=a[4]; so[n]=a[5]; no[n]=a[6]; next }
     BEGIN{ FS=OFS="\t" }
-    { $0=$0 }
-    $1=="machine"{ b=tolower($3 " " $5); for(i=1;i<=n && !k;i++) if(b ~ pa[i]) k=i }
-    k && $1=="ramtotal"{ $6=mx[k] }
-    k && $1=="unknown" && $2 ~ /^Most RAM the board takes/{ next }
-    k && $1=="upgrade" && $2=="RAM"{ sub(/, (most GB not known: the BIOS number is wrong here, so look up the board|the BIOS claims up to [0-9.]+ GB, check the maker.s manual)$/,"",$4); $4=$4 ", up to " mx[k] " GB according to " so[k] }
-    { print }'
+    { $0=$0; L[++m]=$0 }
+    $1=="machine"{ b=tolower($3 " ; " $5) }
+    $1=="cpu" && c==""{ c=tolower($3) }
+    $1=="ramtotal"{ have=$2+0 }
+    END{ b=b " ; " c " ;"; for(i=1;i<=n && !k;i++) if(b ~ pa[i]) k=i
+      if(k){ top=mx[k]; x=top; sub(/^.* /,"",x); if(x!="" && have>x+0) top="" }   # it already holds more than the list says: the list is wrong
+      for(i=1;i<=m;i++){ $0=L[i]
+        if(k && top!=""){
+          if($1=="ramtotal" && top ~ /^[0-9]+$/) $6=top
+          if($1=="unknown" && $2 ~ /^Most RAM the board takes/) continue
+          if($1=="upgrade" && $2=="RAM" && $3!="soldered"){ if($3=="unknown"){ $3=sl[k]==1?"partly":"replaceable"; $4=sl[k] (sl[k]==1?" slot":" slots") }
+            sub(/, (most GB not known: the BIOS number is wrong here, so look up the board|the BIOS claims up to [0-9.]+ GB, check the maker.s manual)$/,"",$4); $4=$4 ", up to " top " GB" (top ~ / /?", depending on the version,":"") " according to " so[k] } }
+        if(k && sl[k]=="0" && $1=="upgrade" && $2=="RAM" && $3=="unknown"){ $3="soldered"; $4="soldered, according to " so[k] }
+        print }
+      if(k && no[k]!="") print "note","limit",no[k] " (" so[k] ")" }'
 }
 
 # ===================== START =====================

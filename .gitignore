@@ -4,3 +4,10 @@ app/engine/
 machine-profile.html
 machine-profile.pdf
 machine-profile.md
+# keys and passwords never belong in this project
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*api-key*
