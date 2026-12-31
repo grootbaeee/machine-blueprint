@@ -143,10 +143,16 @@ async function ask(event, { url, model, history }) {
 }
 
 // ---- speed tests, only when the user presses the button ----
+// Memory a program can still get. A Mac keeps little of it "free": most is lent out as a cache that it hands back when asked.
+function macMemory(text) {
+  const size = +(text.match(/page size of (\d+)/) || [])[1] || 0, n = k => +(text.match(new RegExp('^Pages ' + k + ':\\s+(\\d+)', 'm')) || [])[1] || 0;
+  return size * (n('free') + n('inactive') + n('speculative') + n('purgeable'));
+}
+async function usable() { if (process.platform !== 'darwin') return os.freemem(); try { return Math.max(os.freemem(), macMemory(await run('/usr/bin/vm_stat', [], os.tmpdir(), 5000))); } catch { return os.freemem(); } }
 async function ramTest() {
   if (!work) throw new Error('Scan the computer first.');
   const n = Math.max(1, Math.min(os.cpus().length, testDir ? 2 : 32)), mb = 32;
-  if (os.freemem() < n * mb * 2 * 1048576 * 2) throw new Error('Not enough free RAM for this test. Close some programs first.');
+  if (await usable() < n * mb * 2 * 1048576 * 2) throw new Error('Not enough free RAM for this test. Close some programs first.');
   const { Worker } = require('worker_threads');
   const code = `const { parentPort: p, workerData: d } = require('worker_threads'); const a = Buffer.alloc(d.b, 1), b = Buffer.alloc(d.b, 1);
     p.on('message', end => { let n = 0; while (Date.now() < end) { if (a.compare(b)) throw new Error('memory differs'); n += 2 * d.b; } p.postMessage(n); }); p.postMessage('ready');`;

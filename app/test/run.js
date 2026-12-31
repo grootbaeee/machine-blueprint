@@ -15,7 +15,7 @@ module.exports = async ({ win, testDir, pdf }) => {
     log.push('buttons: ' + await js("[...document.querySelectorAll('#quick button')].map(b=>b.textContent).join(', ')"));
     await js("document.querySelector('#quick button').click()"); await wait(300); await pic('3-upgrade'); const {nativeTheme}=require('electron'); nativeTheme.themeSource='dark'; await wait(300); await pic('5-dark'); nativeTheme.themeSource='light';
     const st = () => js("document.getElementById('state').textContent"), idle = async b => { await wait(200); for (let i = 0; i < 100 && await js(`document.getElementById('${b}').disabled`); i++) await wait(200); };
-    await js("document.getElementById('ram').click()"); await idle('ram'); log.push('ram button works: ' + /^RAM: [0-9.]+ GB/.test(await st()));
+    await js("document.getElementById('ram').click()"); await idle('ram'); log.push('ram button works: ' + /^RAM: [0-9.]+ GB/.test(await st())); log.push('ram says: ' + await st());
     await js("document.getElementById('speed').click()"); await idle('speed'); log.push('speed: ' + await st());
     log.push('measured in report: ' + await js("section('Measured on this computer').split('\\n').length") + ' lines');
     await js("document.getElementById('up').click()"); await wait(300); await idle('scan'); log.push('upgrade off: ' + (await js("section('What you can upgrade')") === '')); await js("document.getElementById('up').click()"); await wait(300); await idle('scan'); log.push('upgrade on: ' + (await js("section('What you can upgrade')") !== ''));
