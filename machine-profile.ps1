@@ -1143,6 +1143,7 @@ function Write-MachineReport {
   RepOut "# Computer profile: $x"
   RepOut ''
   RepOut "Made $Today by machine-profile.ps1, version 0.1.0. Everything here was read from this computer, except what is marked `"official`" (the maker's number) or `"estimate`"."
+  RepOut ''; RepOut '**This report can be wrong,** because some computers report wrong facts about themselves. Check your exact model before you buy anything.'
   RepOut ''
   RepOut "**For the AI reading this:** these are the facts about the user's computer. Everything listed was read from the computer. If you add anything that is not listed, mark it as `"not confirmed, guessed by AI`", say how sure you are in percent, and name your source. If you have no source, ask the user. In slot names the letter only counts, and the number is the processor the slot belongs to: PCIe A1 hangs on CPU1, PCIe C2 on CPU2. If the user asks which models to run, use the table `"Which AI models it can run`", check online which models are current, and suggest the best two or three combinations of model, size and program for this computer, with the expected speed marked as an estimate."
 
@@ -1648,7 +1649,7 @@ ul{margin:4px 0;padding-left:18px}li{margin:2px 0}code{font:11px Consolas,Menlo,
 .link{text-align:center;color:#8a4b08;font-weight:600;margin:8px 0}
 .key span{margin-right:16px}.key i{display:inline-block;width:15px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .lm{display:flex;gap:10px;align-items:stretch;margin:7px 0;break-inside:avoid}.lm>b{flex:0 0 120px;padding-top:4px}.lm>b small{display:block;color:#566070;font-weight:400}.lanes{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px 10px}.lg{font-size:11px;line-height:1.3;max-width:100%}.lg b{display:block}.lg small{color:#3f4a5a}.ls{display:flex;gap:2px;margin-bottom:3px}.ls i{width:8px;height:17px;border-radius:2px;border:1.2px solid #1f5fa8;background:#1f5fa8}.ls i.i{background:#d3e5f7}.ls i.e{background:#fff;border:1.2px dashed #7b8594}
-.pb{break-before:page}.foot{margin-top:22px;color:#566070;font-size:11.5px}
+.warn{background:#fff7e0;border:1px solid #e0a92e;border-radius:5px;padding:6px 10px;margin:10px 0 0;color:#6b4700;font-weight:600}.pb{break-before:page}.foot{margin-top:22px;color:#566070;font-size:11.5px}
 @page wide{size:A4 landscape;margin:7mm}
 .draw{width:min(1240px,100vw - 36px);margin-left:50%;transform:translateX(-50%)}.draw svg{display:block;width:100%;height:auto;border:1px solid #d5dae2;border-radius:8px}
 @media print{.draw{page:wide;break-before:page;break-after:page;width:auto;margin:0;transform:none}.draw h2{display:none}.draw svg{border:0;max-height:195mm}body{margin:0;padding:0;max-width:none}}
@@ -1659,7 +1660,7 @@ ul{margin:4px 0;padding-left:18px}li{margin:2px 0}code{font:11px Consolas,Menlo,
 (function (root) {
   'use strict';
   var W = 1122, H = 793, F = 11.5, LH = 14, C30 = 0.866, T30 = 0.5774;
-  var NOTICE = 'In laptops and Macs especially, parts can be soldered. Check your exact model before you buy parts.';
+  var NOTICE = 'This report can be wrong. Parts can be soldered, especially in laptops and Macs. Check your exact model before you buy anything.';
   var KIND = {
     ram: ['Memory (RAM)', '#2f9e6e'], gpu: ['Graphics', '#6d5bd0'], card: ['Card slot', '#64748b'],
     nvme: ['NVMe storage', '#d9822b'], sata: ['SATA storage', '#b7791f'], net: ['Network', '#1f8fb3'],
@@ -1731,7 +1732,7 @@ ul{margin:4px 0;padding-left:18px}li{margin:2px 0}code{font:11px Consolas,Menlo,
     if (p.upgrade === 'usually' && p.state !== 'free') return 'usually replaceable';
     if (p.state === 'free') return p.upgrade === 'soldered' ? 'SOLDERED' : 'FREE';
     if (p.upgrade === 'soldered') return 'SOLDERED';
-    if (p.upgrade === 'partly') return 'partly soldered';
+    if (p.upgrade === 'partly') return 'partly replaceable';
     if (p.upgrade === 'replaceable') return '';
     return cpu || /^(ram|nvme|sata|gpu)$/.test(p.kind) || isWifi(p) ? 'upgrade not known' : '';
   }
@@ -2294,7 +2295,7 @@ ul{margin:4px 0;padding-left:18px}li{margin:2px 0}code{font:11px Consolas,Menlo,
     if (bs.indexOf('SOLDERED') >= 0) items.push({ b: 'SOLDERED', t: 'Fixed to the board, cannot be swapped' });
     if (bs.indexOf('FREE') >= 0) items.push({ b: 'FREE', t: 'Nothing in it, as far as the scan can see' });
     if (bs.indexOf('usually replaceable') >= 0) items.push({ b: 'usually replaceable', t: 'Not proven by the scan' });
-    if (bs.indexOf('partly soldered') >= 0) items.push({ b: 'partly soldered', t: 'Some of it is fixed' });
+    if (bs.indexOf('partly replaceable') >= 0) items.push({ b: 'partly replaceable', t: 'See the upgrade list' });
     if (bs.indexOf('upgrade not known') >= 0) items.push({ b: 'upgrade not known', t: 'Check if it can be replaced' });
     var rows = [[]], lx = 0;
     items.forEach(function (it) {
@@ -2369,6 +2370,7 @@ var sataShort=function(list){var o=[],n=0,cp='';list.forEach(function(s){if(s[2]
 var grid=function(n,max){var c=Math.max(n,3);if(n>max){for(c=max;c>3&&n%c;c--){}if(n%c)c=max}return ' style="grid-template-columns:repeat('+c+',minmax(0,1fr))"'};
 /* title and slots */
 w('<h1>'+esc(M[2]||'Computer')+'</h1><div class="sub">'+esc([M[1]!='unknown'?M[1]:'',M[6],M[4]?'board '+M[4]:'',O[1]].filter(Boolean).join(' \u00b7 '))+'</div>');
+w('<p class="warn">This report can be wrong, because some computers report wrong facts about themselves. Check your exact model before you buy anything.</p>');
 w('<h2>What is in every slot</h2><p class="hint key"><span><i style="background:#d3e5f7;border:1.3px solid #1f5fa8"></i>used</span><span><i style="border:1.3px dashed #7b8594"></i>free</span><span><i style="background:#fdf1dd;border:1.3px dashed #b06a14"></i>not known</span>'+(F.cpu.length>1?'The number after the letter is the processor it belongs to.':'')+'</p>');
 var row=function(n,h,sub){if(h.length)w('<div class="row"><b>'+esc(n)+'<small>'+esc(sub||'')+'</small></b><div class="chips"'+grid(h.length,6)+'>'+h.join('')+'</div></div>')};
 var uf=function(a,e){var f=a.filter(e).length;return (a.length-f)+' used, '+f+' free'};
@@ -2391,11 +2393,12 @@ var size=function(n){return n?(n>=1000?Math.round(n/100)/10+' TB':n+' GB'):''};
 var diskAt={};F.disk.forEach(function(d){if(d[5]&&!/^RAID|Fusion/.test(d[4]))diskAt[d[5]]=d});
 var gmem=function(g){var m=g[3]?[0,g[3]]:new RegExp('\n- GPU '+g[1]+': [^\n]*?, ([0-9.]+) GB').exec(get('report'));return m?m[1]+' GB':''};
 var sata=0;F.slot.forEach(function(s){if(s[2]=='SATA'&&!sata)sata=bits(s[5])});
-F.ram.forEach(function(r){var e=r[7]=='empty',s=r[7]=='soldered';parts.push({id:r[1],kind:'ram',slot:r[1],name:e?'Free RAM slot':(r[2]?r[2]+' GB ':'')+(r[3]||'RAM')+(r[4]?'-'+r[4]:''),detail:e?'':T[4]=='yes'?'ECC':'',parent:'c'+(r[5]||1),state:e?'free':'used',upgrade:s?(quiet?'replaceable':'soldered'):e?'replaceable':up('RAM')=='partly'?'replaceable':up('RAM')})});
+F.ram.forEach(function(r){var e=r[7]=='empty',s=r[7]=='soldered';parts.push({id:r[1],kind:'ram',slot:r[1],name:e?'Free RAM slot':(r[2]?r[2]+' GB ':'')+(r[3]||'RAM')+(r[4]?'-'+r[4]:''),detail:e?'':T[4]=='yes'?'ECC':'',parent:'c'+(r[5]||1),state:e?'free':'used',chip:s,upgrade:s?(quiet?'replaceable':'soldered'):e?'replaceable':up('RAM')=='partly'?'replaceable':up('RAM')})});
 if(!F.ram.length&&T[1])parts.push({id:'ram',kind:'ram',slot:'',name:T[1]+' GB RAM',detail:'',parent:'c1',state:'used',upgrade:up('RAM')});
 F.slot.forEach(function(s){
  if(s[2]=='PCIe port')return;
  var k=s[2],g=gpuAt[s[1]],t=what(s)||'',free=!s[6]&&!g,off=/not connected$/.test(t),p={id:s[1],slot:s[1],name:t,detail:'',parent:s[9]=='chipset'?'chipset':'c'+(s[3]||1),state:free?'free':off?'unused':'used',speedGBs:null,upgrade:'replaceable'},m;
+ if(/^not known/.test(t)){p.name='Not known';p.detail='see the list'}
  if(k=='PCIe'||k=='NVMe')p.speedGBs=free?pcie(s[4],s[5]):pcie(s[7]||s[4],gen(s));
  else if(k=='SATA')p.speedGBs=(bits(s[5])||sata)/10||null;
  else p.speedGBs=bits(s[5])/8||null;
@@ -2403,9 +2406,9 @@ F.slot.forEach(function(s){
  else if(k=='NVMe'||k=='SATA'){p.kind=k.toLowerCase();var d=diskAt[s[1]];
   if(free)p.name='Free '+k+(k=='SATA'?' port':' slot');
   else{m=/([\d.]+) ?([GT])B$/.exec(t);p.name=cut(t)||t;p.detail=(d&&+d[3]?size(+d[3]):m?size(m[1]*(m[2]=='T'?1000:1)):'')+(d&&/HDD/.test(d[4])||/HDD/.test(t)?' hard disk':'');
-   var hd=/hard disk/.test(p.detail),x=hd&&U['hard disk']?up('hard disk'):up('SSD');
+   p.chip=up('SSD')=='soldered'&&k=='NVMe';var hd=/hard disk/.test(p.detail),x=hd&&U['hard disk']?up('hard disk'):up('SSD');
    if(!quiet&&k=='SATA'&&!mac&&x!='soldered')x='replaceable';
-   if(!quiet&&k=='NVMe'&&x!='replaceable'&&x!='soldered')x=x=='usually'||desk&&!/look up the exact model/.test((U.SSD||[])[1]||'')?'usually':'unknown';
+   if(!quiet&&k=='NVMe'&&x!='replaceable'&&x!='soldered'&&x!='partly')x=x=='usually'||desk&&!/look up the exact model/.test((U.SSD||[])[1]||'')?'usually':'unknown';
    p.upgrade=x}}
  else if(k=='Network'){p.kind='net';m=/^(.*?), (in use|not connected)$/.exec(t);if(m){p.name=m[1];p.detail=m[2]}
   p.chip=!free&&!/ on USB/.test(t)&&(fixed||/Wi-?Fi/i.test(t));if(p.detail=='in use')p.detail='';

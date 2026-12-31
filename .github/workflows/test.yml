@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-26.04, ubuntu-24.04-arm, macos-14, macos-15, macos-26, macos-15-intel, macos-26-intel]
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-26.04, ubuntu-24.04-arm, macos-15, macos-26, macos-15-intel, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -91,7 +91,7 @@ jobs:
       - name: Click through the app
         run: |
           cd app
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npx electron . --no-sandbox; else npx electron .; fi
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npx electron . --no-sandbox --disable-gpu; else npx electron .; fi
       - name: Check the result
         run: |
           cat "$BLUEPRINT_TEST/log.txt"
