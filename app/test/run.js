@@ -8,6 +8,8 @@ module.exports = async ({ win, testDir, pdf }) => {
     win.showInactive(); await wait(400); await pic('1-start');
     await js("document.getElementById('scan2').click()"); for (let i = 0; i < 80 && await js("document.getElementById('pdf').disabled"); i++) await wait(250);
     await wait(900); await pic('2-blueprint'); log.push('state: ' + await js("document.getElementById('state').textContent"));
+    const page = win.webContents.mainFrame.framesInSubtree.find(f => f !== win.webContents.mainFrame);
+    log.push('drawing: ' + await page.executeJavaScript("document.querySelector('.draw svg') ? 'yes' : 'no, plain boxes'")); await page.executeJavaScript("document.querySelector('.draw') && document.querySelector('.draw').scrollIntoView()"); await wait(400); await pic('2b-drawing');
     const d = await pdf(); fs.writeFileSync(path.join(testDir, 'app.pdf'), d); log.push('pdf bytes: ' + d.length);
     await js("document.getElementById('tab-ask').click()"); await wait(1900); log.push('models: ' + await js("[...document.getElementById('model').options].map(o=>o.textContent).join(', ')"));
     await js("document.querySelector('#quick button').click()"); await wait(300); await pic('3-upgrade'); const {nativeTheme}=require('electron'); nativeTheme.themeSource='dark'; await wait(300); await pic('5-dark'); nativeTheme.themeSource='light';

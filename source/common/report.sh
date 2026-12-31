@@ -109,7 +109,7 @@ report() {
       print "- Put this note under the table: \"Not confirmed. Guessed by AI and compared with the sources named, not read from this computer. Look at the board to be sure.\"" }
 
     if(nupg){ h("What you can upgrade"); print "| Part | Can it be replaced? | Details | Known from |"; print "|---|---|---|---|"; o=0
-      for(i=1;i<=nupg;i++){ x=upy[i]; if(x=="replaceable") x="**yes**"; else if(x=="soldered") x="**no**, soldered"; else if(x=="partly") x="**partly**: one part is soldered, one can be replaced"; else { x="not known"; o=1 } print "| " upt[i] " | " x " | " upd[i] " | " upf[i] " |" }
+      for(i=1;i<=nupg;i++){ x=upy[i]; if(x=="replaceable") x="**yes**"; else if(x=="usually") x="**usually yes**"; else if(x=="soldered") x="**no**, soldered"; else if(x=="partly") x="**partly**: one part is soldered, one can be replaced"; else { x="not known"; o=1 } print "| " upt[i] " | " x " | " upd[i] " | " upf[i] " |" }
       if(o){ print ""; print "For the AI: yes, no and partly were read from the computer or come from the source named, so treat them as facts. Where it says not known, look up this exact model online (maker\047s manual, repair guide or teardown with photos) and give your best answer with an honest percentage, for example: \"SSD: probably replaceable, 60% sure, source: repair guide. Not confirmed on the hardware itself.\" Never raise the percentage to sound better; if you find nothing, say so." } }
 
     h("Who shares what")

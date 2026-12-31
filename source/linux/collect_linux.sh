@@ -343,9 +343,9 @@ lx_sata() {   # every SATA port: used or free. In a laptop only the used ones, m
 
 lx_upgrade() {   # what can be replaced without a soldering iron; reads the facts, the x updrive lines and the kind of computer
   awk -F'\t' -v kind="$1" '
-    function add(p,s,d){ if(!((p,d) in seen)){ seen[p,d]=1; n[p]++; dt[p,n[p]]=d; ds[p,n[p]]=s } if(st[p]=="") st[p]=s; else if(st[p]!=s) st[p]=(st[p]=="unknown"||s=="unknown")?"unknown":"partly" }
+    function add(p,s,d){ if(!((p,d) in seen)){ seen[p,d]=1; n[p]++; dt[p,n[p]]=d; ds[p,n[p]]=s } if(st[p]=="") st[p]=s; else if(st[p]!=s) st[p]=(st[p]=="unknown"||s=="unknown")?"unknown":(st[p] s)~/^(usuallyreplaceable|replaceableusually)$/?"usually":"partly" }
     function put(p, i,t){ if(st[p]=="") return   # different drives: say behind each one what is known
-      for(i=1;i<=n[p];i++) t=t (i>1?"; ":"") dt[p,i] (n[p]>1 && ds[p,i]!="unknown"?" (" ds[p,i] ")":"")
+      for(i=1;i<=n[p];i++) t=t (i>1?"; ":"") dt[p,i] (n[p]>1 && ds[p,i]!="unknown" && ds[p,i]!="usually"?" (" ds[p,i] ")":"")
       printf "upgrade\t%s\t%s\t%s\tread from this computer\n",p,st[p],t }
     BEGIN { size[2]="3.5 inch "; size[3]="2.5 inch "; size[4]="1.8 inch "; size[6]="mSATA "; size[7]="M.2 " }
     $1=="upgrade" && $2=="RAM" { print; next }
@@ -353,6 +353,7 @@ lx_upgrade() {   # what can be replaced without a soldering iron; reads the fact
       if(t=="eMMC"){ if(kind=="board") add("SSD","unknown","eMMC, soldered or a small plug-in module; look up the exact model"); else add("SSD","soldered","eMMC chip") }
       else if(t=="UFS") add("SSD","soldered","UFS chip")
       else if(t=="SD card or eMMC") add("SSD","unknown","SD card or eMMC chip; look up the exact model")
+      else if(t=="NVMe SSD" && kind=="desktop" && f!="apple") add("SSD","usually","NVMe, on a desktop nearly always an M.2 card, not proven")
       else if(t=="NVMe SSD") add("SSD","unknown",f=="apple"?"Apple NVMe drive; look up the exact model":"NVMe, usually an M.2 card, not proven")
       else if(t=="SATA SSD"){ if(f=="apple") add("SSD","unknown","Apple drive with its own connector or soldered; look up the exact model"); else if(f==8) add("SSD","soldered","SATA chip"); else add("SSD","replaceable",(f in size)?size[f] "SATA":"SATA, size not readable: 2.5 inch or a small card") }
       else if(t=="hard disk (HDD)") add("hard disk","replaceable",(f in size)?size[f] "hard disk":"size not readable: 2.5 or 3.5 inch")

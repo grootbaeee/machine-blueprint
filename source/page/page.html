@@ -22,15 +22,711 @@ ul{margin:4px 0;padding-left:18px}li{margin:2px 0}code{font:11px Consolas,Menlo,
 .key span{margin-right:16px}.key i{display:inline-block;width:15px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .lm{display:flex;gap:10px;align-items:stretch;margin:7px 0;break-inside:avoid}.lm>b{flex:0 0 120px;padding-top:4px}.lm>b small{display:block;color:#566070;font-weight:400}.lanes{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px 10px}.lg{font-size:11px;line-height:1.3;max-width:100%}.lg b{display:block}.lg small{color:#3f4a5a}.ls{display:flex;gap:2px;margin-bottom:3px}.ls i{width:8px;height:17px;border-radius:2px;border:1.2px solid #1f5fa8;background:#1f5fa8}.ls i.i{background:#d3e5f7}.ls i.e{background:#fff;border:1.2px dashed #7b8594}
 .pb{break-before:page}.foot{margin-top:22px;color:#566070;font-size:11.5px}
-@media print{body{margin:0;padding:0;max-width:none}}
+@page wide{size:A4 landscape;margin:7mm}
+.draw{width:min(1240px,100vw - 36px);margin-left:50%;transform:translateX(-50%)}.draw svg{display:block;width:100%;height:auto;border:1px solid #d5dae2;border-radius:8px}
+@media print{.draw{page:wide;break-before:page;break-after:page;width:auto;margin:0;transform:none}.draw h2{display:none}.draw svg{border:0;max-height:195mm}body{margin:0;padding:0;max-width:none}}
 </style></head><body><main id="m"></main>
 <script type="text/plain" id="facts">@@FACTS@@</script>
 <script type="text/plain" id="report">@@REPORT@@</script>
 <script>
+(function (root) {
+  'use strict';
+  var W = 1122, H = 793, F = 11.5, LH = 14, C30 = 0.866, T30 = 0.5774;
+  var NOTICE = 'In laptops and Macs especially, parts can be soldered. Check your exact model before you buy parts.';
+  var KIND = {
+    ram: ['Memory (RAM)', '#2f9e6e'], gpu: ['Graphics', '#6d5bd0'], card: ['Card slot', '#64748b'],
+    nvme: ['NVMe storage', '#d9822b'], sata: ['SATA storage', '#b7791f'], net: ['Network', '#1f8fb3'],
+    usb: ['USB', '#c2528b'], audio: ['Audio', '#8a6d3b'], chipset: ['Chipset', '#475569'], other: ['Other part', '#7c8798']
+  };
+  var CPUC = '#2563c9', RED = '#b91c1c', GREEN = '#15803d', INK = '#0f172a', DIM = '#475569';
+
+  // ---------- small helpers ----------
+  function str(v) { return v === null || v === undefined ? '' : String(v).replace(/[\u0000-\u001f]+/g, ' ').trim(); }
+  function esc(v) { return str(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function arr(v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; }
+  function r(n) { return Math.round(n * 10) / 10; }
+  function tw(s, size, bold) {
+    var w = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s[i];
+      w += /[ilj.,:;'|!]/.test(c) ? 0.27 : /[ ftrI()\/\-]/.test(c) ? 0.34 : /[mwMW@%]/.test(c) ? 0.9 : /[A-Z&<>+=\u00d7]/.test(c) ? 0.7 : c > '\u2e80' ? 1 : 0.56;
+    }
+    return w * size * (bold ? 1.07 : 1);
+  }
+  function wrap(s, max, size, bold) {   // balanced: no single short word left on the last line
+    var best = fill(s, max, size, bold), n = best.length, m = max;
+    while (n > 1 && (m -= 4) > 20) {
+      var t = fill(s, m, size, bold);
+      if (t.length > n || t.join(' ') !== best.join(' ')) break;
+      best = t;
+    }
+    return best;
+  }
+  function fill(s, max, size, bold) {
+    var out = [], line = '';
+    str(s).split(/\s+/).forEach(function (word) {
+      if (!word) return;
+      if (line && tw(line + ' ' + word, size, bold) <= max) { line += ' ' + word; return; }
+      if (line) out.push(line);
+      while (tw(word, size, bold) > max && word.length > 1) {
+        var k = word.length - 1;
+        while (k > 1 && tw(word.slice(0, k), size, bold) > max) k--;
+        out.push(word.slice(0, k)); word = word.slice(k);
+      }
+      line = word;
+    });
+    if (line) out.push(line);
+    return out;
+  }
+  function text(x, y, s, o) {
+    o = o || {};
+    return '<text x="' + r(x) + '" y="' + r(y) + '" font-size="' + (o.size || F) + '"' + (o.bold ? ' font-weight="700"' : '') +
+      ' text-anchor="' + (o.anchor || 'middle') + '" fill="' + (o.fill || INK) + '">' + esc(s) + '</text>';
+  }
+  function shade(hex, f) {
+    var n = parseInt(hex.slice(1), 16), t = f < 0 ? 0 : 255, a = Math.abs(f);
+    return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(function (v) {
+      return ('0' + Math.round(v + (t - v) * a).toString(16)).slice(-2);
+    }).join('');
+  }
+  function speed(p) { var s = p.speedGBs; return typeof s === 'number' && isFinite(s) && s > 0 ? s : null; }
+  function fmt(s) { return (s < 1 ? Number(s.toPrecision(3)) : Math.round(s * 10) / 10) + ' GB/s'; }
+  function thick(s) { return s === null ? 1.2 : Math.min(9, 1.5 + 1.33 * Math.log(1 + s) / Math.LN2); }
+  function kindOf(p) { return KIND.hasOwnProperty(p.kind) ? p.kind : 'other'; }
+  function isWifi(p) { return p.kind === 'net' && /wi-?fi|wlan|802\.11|wireless/i.test(str(p.name) + ' ' + str(p.detail) + ' ' + str(p.slot)); }
+  function role(p) {   // what the part is, in everyday words
+    var chipOnBoard = p.upgrade === 'soldered';
+    if (p.state === 'free') return '';
+    return { ram: 'Memory (RAM)', gpu: chipOnBoard || p.upgrade === 'inside' ? 'Graphics chip' : 'Graphics', nvme: 'Fast storage', sata: 'Storage', net: isWifi(p) ? 'Wi-Fi' : 'Network', usb: 'USB', audio: 'Sound', chipset: 'Hub for smaller parts', card: 'Expansion card' }[p.kind] || '';
+  }
+  function badge(p, cpu) {
+    if (p.fixed || p.upgrade === 'inside') return '';
+    if (p.upgrade === 'usually' && p.state !== 'free') return 'usually replaceable';
+    if (p.state === 'free') return p.upgrade === 'soldered' ? 'SOLDERED' : 'FREE';
+    if (p.upgrade === 'soldered') return 'SOLDERED';
+    if (p.upgrade === 'partly') return 'partly soldered';
+    if (p.upgrade === 'replaceable') return '';
+    return cpu || /^(ram|nvme|sata|gpu)$/.test(p.kind) || isWifi(p) ? 'upgrade not known' : '';
+  }
+
+  // Turn layout units into page points (842 \u00d7 595), so no transform is needed.
+  function toPage(svg, k, dy) {
+    function f(v, off) { return Math.round((+v * k + (off || 0)) * 100) / 100; }
+    return svg.replace(/ (x|y|width|height|rx|font-size|stroke-width|stroke-dasharray|points|d)="([^"]*)"/g, function (m, a, v) {
+      if (a === 'y') v = f(v, dy);
+      else if (a === 'points') v = v.replace(/(-?[\d.]+),(-?[\d.]+)/g, function (q, x, y) { return f(x) + ',' + f(y, dy); });
+      else if (a === 'd') v = v.replace(/([MLHh])(-?[\d.]+)(?: (-?[\d.]+))?/g, function (q, c, x, y) { return c + f(x) + (y === undefined ? '' : ' ' + f(y, dy)); });
+      else v = v.replace(/[\d.]+/g, function (q) { return f(q); });
+      return ' ' + a + '="' + v + '"';
+    });
+  }
+
+  // ---------- isometric blocks ----------
+  function shape(p, cpu) {
+    var k = cpu ? 'cpu' : kindOf(p), sold = p.upgrade === 'soldered' || p.upgrade === 'inside' || p.chip;
+    if (cpu) return { t: 'cpu', a: 74, b: 74, h: sold ? 9 : 15, dip: sold ? 6 : 11 };
+    if (k === 'chipset') return { t: 'sink', a: 46, b: 46, h: 14, dip: 9 };
+    if (p.state === 'free') return /sata|usb|net/.test(k) ? { t: 'free', k: 'sata', a: 32, b: 14, h: 9 } : { t: 'free', k: k, a: k === 'ram' ? 60 : 66, b: 11, h: 8 };
+    if (sold && (k === 'usb' || (k === 'net' && !isWifi(p)))) return { t: 'jack', k: k, a: 32, b: 24, h: 21 };
+    if (sold) return { t: 'chip', k: k, a: 42, b: 42, h: 7, dip: 5, wifi: isWifi(p) };
+    if (k === 'gpu') return { t: 'gpu', a: 78, b: 32, h: 14, bare: /tesla|\b[VPAHKLM]\d{2,3}\b/i.test(str(p.name)) };
+    if (k === 'ram') return { t: 'ram', a: 62, b: 5, h: 22 };
+    if (k === 'nvme') return { t: 'nvme', a: 62, b: 19, h: 4 };
+    if (k === 'sata') return { t: 'drive', a: 48, b: 34, h: 10, hdd: /hdd|hard (disk|drive)|rpm/i.test(str(p.name) + ' ' + str(p.detail)) };
+    if (k === 'usb') return { t: 'usb', a: 32, b: 40, h: 10 };
+    if (isWifi(p)) return { t: 'wifi', a: 40, b: 22, h: 25, dip: 18 };
+    return { t: 'card', k: k, a: 54, b: 7, h: 24 };
+  }
+  // silhouette of a shape whose box is centred on 0 with its lowest point at 0
+  function dims(s) {
+    return { w: (s.a + s.b) * C30, h: (s.a + s.b) / 2 + s.h, d: (s.a - s.b) / 2 * C30 };
+  }
+  function topAt(s, dx, n) {   // y (negative) of the upper outline at dx
+    var d = dims(s), y = -d.h + (s.dip || 0) + Math.abs(dx + d.d) * T30, k = copies(n);
+    return k ? Math.min(y, -d.h - 5 * k + Math.abs(dx - 5 * k + d.d) * T30) : y;
+  }
+  function botAt(s, dx) { var d = dims(s); return -Math.abs(dx - d.d) * T30; }
+  function copies(n) { return n > 2 ? 2 : n > 1 ? 1 : 0; }
+
+  function block(s, cx, by, color, o) {
+    o = o || {};
+    var d = dims(s), ox = cx - d.d, oy = by - (s.a + s.b) / 2, out = '';
+    function P(x, y, z) { return [ox + (x - y) * C30, oy + (x + y) / 2 - z]; }
+    function poly(pts, fill, extra) {
+      return '<polygon points="' + pts.map(function (q) { return r(q[0]) + ',' + r(q[1]); }).join(' ') + '" fill="' + fill + '" ' + (extra || '') + '/>';
+    }
+    function box(x0, y0, z0, a, b, h, c, extra) {
+      var e = extra || 'stroke="' + shade(c, -0.45) + '" stroke-width=".7" stroke-linejoin="round"';
+      return poly([P(x0, y0 + b, z0), P(x0 + a, y0 + b, z0), P(x0 + a, y0 + b, z0 + h), P(x0, y0 + b, z0 + h)], shade(c, -0.12), e) +
+        poly([P(x0 + a, y0, z0), P(x0 + a, y0 + b, z0), P(x0 + a, y0 + b, z0 + h), P(x0 + a, y0, z0 + h)], shade(c, -0.32), e) +
+        poly([P(x0, y0, z0 + h), P(x0 + a, y0, z0 + h), P(x0 + a, y0 + b, z0 + h), P(x0, y0 + b, z0 + h)], shade(c, 0.28), e);
+    }
+    function topq(x, y, a, b, z, c) { return poly([P(x, y, z), P(x + a, y, z), P(x + a, y + b, z), P(x, y + b, z)], c); }
+    function left(x, z, a, h, c) { return poly([P(x, s.b, z), P(x + a, s.b, z), P(x + a, s.b, z + h), P(x, s.b, z + h)], c); }
+    var a = s.a, b = s.b, h = s.h, i, c = color, EDGE = 'stroke="#0f172a" stroke-width=".5" stroke-linejoin="round"';
+    var PCB = '#1d6b47', BLACK = '#20262f', GOLD = '#e0b13c', STEEL = '#b4bfcc', METAL = 'url(#mbMetal)';
+    function right(y, z, w, q, f) { return poly([P(a, y, z), P(a, y + w, z), P(a, y + w, z + q), P(a, y, z + q)], f); }
+    function disc(x, y, z, rad, f, from, to) {
+      var pts = from === undefined ? [] : [P(x, y, z)], u0 = from || 0, u1 = to === undefined ? Math.PI * 2 : to, m = from === undefined ? 24 : 4;
+      for (var j = 0; j <= m; j++) { var u = u0 + (u1 - u0) * j / m; pts.push(P(x + rad * Math.cos(u), y + rad * Math.sin(u), z)); }
+      return poly(pts, f);
+    }
+    function fan(x, y, z, rad) {
+      var q = disc(x, y, z, rad, '#0b0f16') + disc(x, y, z, rad - 1, '#2b3340');
+      for (var j = 0; j < 9; j++) q += disc(x, y, z, rad - 1.6, '#5d6a7c', j * 0.698, j * 0.698 + 0.4);
+      return q + disc(x, y, z, rad * 0.34, '#0b0f16') + disc(x, y, z, rad * 0.24, shade(c, 0.25));
+    }
+    function teeth(x, w, z, q) { var o2 = ''; for (var j = 0; j + 1.3 <= w; j += 2.2) o2 += left(x + j, z, 1.4, q, GOLD); return o2; }
+    function chipTop(x, y, w, d2, z) { return box(x, y, z, w, d2, 1.6, BLACK, 'stroke="#05070a" stroke-width=".4"') + topq(x + 1.2, y + 1.2, Math.min(3, w / 3), 0.8, z + 1.6, '#8894a5'); }
+    function balls(n) {
+      var q = '';
+      for (var j = 0; j < n; j++) { var t = (j + 0.5) * a / n - 1.1; q += left(t, 0, 2.2, 2, STEEL) + right(t, 0, 2.2, 2, '#7f8b9a'); }
+      return q;
+    }
+    out += poly([P(-2, b + 3, 0), P(a + 3, b + 3, 0), P(a + 3, -2, 0), P(a, 0, 0), P(0, b, 0)], '#0f172a', 'fill-opacity=".13"');
+    if (s.t === 'free') {      // the empty connector itself
+      var line = 'stroke="' + color + '" stroke-width="1.1" stroke-dasharray="3 2.4"';
+      if (s.k === 'sata') return out + box(0, 0, 0, a, b, h, '#eef2f7', line) + topq(4, 4, a - 8, 3, h, '#64748b') + topq(a - 7, 4, 3, 6, h, '#64748b');
+      return out + box(0, 0, 0, a, b, h, '#eef2f7', line) + topq(5, b / 2 - 1.5, a * 0.24, 3, h, '#475569') + topq(9 + a * 0.24, b / 2 - 1.5, a * 0.76 - 14, 3, h, '#475569') +
+        (s.k === 'ram' ? box(-1, 1, 0, 4, b - 2, h + 4, '#cbd5e1', line) + box(a - 3, 1, 0, 4, b - 2, h + 4, '#cbd5e1', line) : '');
+    }
+    if (s.t === 'cpu') {
+      if (h > 10) {            // socket, green carrier, metal lid
+        out += box(0, 0, 0, a, b, 5, c, EDGE) + box(5, 5, 5, a - 10, b - 10, 3, PCB, EDGE);
+        for (i = 0; i < 13; i++) out += topq(7.5 + i * 4.6, 6.4, 2, 1.6, 8, GOLD) + topq(7.5 + i * 4.6, b - 8, 2, 1.6, 8, GOLD);
+        return out + box(9, 9, 8, a - 18, b - 18, 2, '#a5b1bf', EDGE) + box(13, 13, 10, a - 26, b - 26, 5, '#b8c3cf', EDGE) + poly([P(13, 13, 15), P(a - 13, 13, 15), P(a - 13, b - 13, 15), P(13, b - 13, 15)], METAL, EDGE);
+      }
+      out += balls(14) + box(1, 1, 2, a - 2, b - 2, 3, c, EDGE);
+      for (i = 0; i < 11; i++) out += topq(7 + i * 5.6, 4, 3, 2, 5, '#c9b48a') + topq(7 + i * 5.6, b - 7, 3, 2, 5, '#c9b48a');
+      return out + box(12, 12, 5, a - 24, b - 24, 4, '#aab6c4', EDGE) + poly([P(12, 12, 9), P(a - 12, 12, 9), P(a - 12, b - 12, 9), P(12, b - 12, 9)], METAL, EDGE);
+    }
+    if (s.t === 'sink') {      // chipset under a finned metal heatsink
+      out += balls(8) + box(1, 1, 1, a - 2, b - 2, 3, PCB, EDGE) + box(4, 4, 4, a - 8, b - 8, 3, '#64748b', EDGE);
+      for (i = 0; i < 7; i++) out += box(4, 4 + i * 5.6, 7, a - 8, 3, h - 7, '#8997a8', 'stroke="#334155" stroke-width=".4"');
+      return out;
+    }
+    if (s.t === 'chip') {
+      out += balls(9) + box(1, 1, 1.5, a - 2, b - 2, 2, s.k === 'ram' ? BLACK : c, EDGE);
+      if (s.k === 'gpu') return out + box(6, 6, 3.5, a - 12, b - 12, h - 3.5, '#aab6c4', EDGE) + poly([P(6, 6, h), P(a - 6, 6, h), P(a - 6, b - 6, h), P(6, b - 6, h)], METAL, EDGE);
+      if (s.wifi) return out + box(5, 5, 3.5, a - 10, b - 10, h - 3.5, '#c3ccd7', EDGE) + topq(9, 9, a - 18, 8, h, '#ffffff') + topq(10, 10.5, a - 24, 1.5, h, c) + disc(10, b - 11, h, 2.4, GOLD) + disc(20, b - 11, h, 2.4, GOLD);
+      return out + box(3, 3, 3.5, a - 6, b - 6, h - 3.5, BLACK, EDGE) + disc(8, 8, h, 1.6, '#8894a5') +
+        topq(12, 12, a - 24, 2, h, '#aeb9c7') + topq(12, 17, a - 28, 1.6, h, '#7b8797') + topq(12, 21, a - 26, 1.6, h, '#7b8797') + topq(6, b - 9, a - 12, 2.4, h, c);
+    }
+    if (s.t === 'jack') {      // sockets on the back of the board
+      out += box(0, 0, 0, a, b, h, STEEL, EDGE);
+      if (s.k === 'usb') {
+        for (i = 0; i < 2; i++) out += left(4, 3 + i * 9, a - 8, 6.6, '#0f172a') + left(6, 3.8 + i * 9, a - 12, 2.4, '#3b82f6');
+      } else out += left(5, 3, a - 10, 12, '#0f172a') + left(a / 2 - 5, 2, 10, 3, '#0f172a') + teeth(8, a - 16, 11, 3) + left(4, h - 3, 4, 2, '#22c55e') + left(a - 8, h - 3, 4, 2, '#f59e0b');
+      return out + topq(4, 4, a - 8, 2, h, c);
+    }
+    if (s.t === 'ram') {
+      out += box(0, 0, 0, a, b, h, PCB, EDGE);
+      for (i = 0; i < 6; i++) {
+        var rx = 3 + i * 9.6 + (i > 2 ? 1.5 : 0);
+        out += left(rx, 7.5, 7.6, 11, '#05070a') + left(rx + 0.5, 8, 6.6, 10, BLACK) + left(rx + 1.3, 15.4, 3.4, 0.9, '#8894a5') + left(rx + 1.3, 13.6, 4.6, 0.7, '#5b6675');
+      }
+      return out + teeth(2, a * 0.5, 0.4, 4.2) + teeth(a * 0.5 + 6, a * 0.5 - 8, 0.4, 4.2) + left(a * 0.5 + 2.6, 0, 2.6, 4, '#e2e8f0') + left(2, h - 3, a - 4, 1.4, shade(c, 0.4));
+    }
+    if (s.t === 'gpu') {
+      out += box(5, 0, 0, a - 5, b, 3, PCB, EDGE) + teeth(12, a * 0.55, 0.2, 2.6) + box(4, 0, 3, a - 4, b, h - 3, '#343c49', EDGE) + left(6, 4.5, a - 10, 2, c);
+      for (i = 0; i < 15; i++) out += left(9 + i * 4.3, 7.4, 2.4, 3.6, '#10151d');
+      for (i = 0; i < 5; i++) out += right(4 + i * 5.2, 5, 3, 5.5, '#10151d');
+      out += box(0, 0, 0, 3, b, h + 2, STEEL, EDGE);
+      if (s.bare) {            // server cards have no fan of their own
+        out += topq(8, 4, a - 12, b - 8, h, '#464f5e') + topq(8, 4, a - 12, 1.6, h, c) + topq(8, b - 5.6, a - 12, 1.6, h, c);
+        for (i = 0; i < 5; i++) out += topq(10 + i * 3.2, 8, 1.5, b - 16, h, '#10151d') + topq(a - 7 - i * 3.2, 8, 1.5, b - 16, h, '#10151d');
+      } else out += topq(5, 1.5, a - 7, 1.4, h, c) + fan(18, b / 2, h, 11.5) + fan(a - 14, b / 2, h, 11.5);
+      return out;
+    }
+    if (s.t === 'nvme') {
+      out += box(0, 0, 0, a, b, 2, PCB, EDGE);
+      for (i = 0; i < 6; i++) out += topq(a - 3.6, 1.5 + i * 2.7, 3.4, 1.5, 2, GOLD);
+      return out + disc(1.6, b / 2, 2, 2.6, '#e2e8f0') + chipTop(6, 3, 15, b - 6, 2) + chipTop(24, 3, 15, b - 6, 2) + chipTop(42, 4, 10, b - 8, 2) + topq(8, 5.5, 29, 6, 3.6, '#f8fafc') + topq(8, 5.5, 29, 1.8, 3.6, c);
+    }
+    if (s.t === 'drive') {
+      if (s.hdd) return out + box(0, 0, 0, a, b, h, '#aeb9c6', EDGE) + poly([P(1, 1, h), P(a - 1, 1, h), P(a - 1, b - 1, h), P(1, b - 1, h)], METAL) + disc(19, b / 2, h, 13, '#8b98a8') + disc(19, b / 2, h, 11.8, '#dfe5ec') + disc(19, b / 2, h, 3.4, '#8b98a8') +
+        topq(a - 14, 4, 11, b - 8, h, '#f8fafc') + topq(a - 14, 4, 11, 4, h, c) + left(6, 2, 20, 4, '#0f172a') + teeth(8, 16, 2.6, 2);
+      return out + box(0, 0, 0, a, b, h, '#3b4452', EDGE) + topq(4, 4, a - 8, b - 8, h, '#f1f5f9') + topq(4, 4, a - 8, 6, h, c) + topq(8, 13, 20, 2, h, '#334155') + topq(8, 17.5, 14, 1.5, h, '#94a3b8') + topq(8, 21, 17, 1.5, h, '#94a3b8') +
+        left(5, 2, 22, 4, '#0b0f16') + teeth(6.5, 8, 2.6, 2) + teeth(17, 9, 2.6, 2) + disc(2.4, 2.4, h, 1, STEEL) + disc(a - 2.4, 2.4, h, 1, STEEL) + disc(2.4, b - 2.4, h, 1, STEEL);
+    }
+    if (s.t === 'wifi') {      // adapter with two aerials
+      function aerial(x) { return box(x, 3, 9, 3.4, 3.4, h - 9, '#2b3340', EDGE); }
+      return out + aerial(5) + aerial(a - 9) + box(0, 0, 0, a, b, 9, '#2f3846', EDGE) + topq(3, b - 6, a - 6, 2, 9, c) + left(4, 3, 3, 2, '#22c55e') + left(10, 3, 3, 2, '#22c55e') + left(a - 14, 2.5, 10, 4, STEEL);
+    }
+    if (s.t === 'usb') {       // small outside drive
+      return out + box(0, 0, 0, a, b, h, '#39424f', EDGE) + topq(3, 3, a - 6, b - 6, h, '#475161') + topq(3, b - 9, a - 6, 3, h, c) + topq(7, 8, 14, 2, h, '#cbd5e1') + left(7, 3, 13, 3.6, STEEL) + left(8.4, 3.9, 10, 1.6, '#0f172a') + left(a - 8, 4, 2.4, 2, '#38bdf8');
+    }
+    // upright card: metal bracket, socket, chips, gold edge
+    out += box(2, 0, 4, a - 2, b, h - 4, PCB, EDGE) + left(12, 0, a * 0.5, 4.4, PCB) + teeth(13, a * 0.5 - 2, 0.2, 3.4);
+    out += left(24, 9, 12, 10, '#05070a') + left(24.6, 9.6, 10.8, 8.8, BLACK) + left(26, 15.6, 5, 1, '#8894a5') + left(40, 8, 4, 4, BLACK) + left(40, 14, 7, 3, '#c9b48a') + left(5, h - 2.6, a - 8, 1.5, shade(c, 0.3));
+    return out + box(0, 0, 0, 2.4, b + 1, h + 2, STEEL, EDGE) + (s.k === 'net' ? box(2.4, b - 1, 6, 15, 5, 12, STEEL, EDGE) + poly([P(5, b + 4, 8), P(15, b + 4, 8), P(15, b + 4, 15), P(5, b + 4, 15)], '#0f172a') : '');
+  }
+
+  // ---------- collapse identical parts ----------
+  function sig(p, g) { return JSON.stringify([kindOf(p), str(p.name), str(p.detail), str(p.parent), p.state, speed(p), p.upgrade, g]); }
+  function slotRange(slots) {
+    slots = slots.filter(Boolean);
+    if (!slots.length) return '';
+    if (slots.length === 1) return slots[0];
+    var m = slots.map(function (s) { return /^(.*?)(\d+)$/.exec(s); });
+    if (m.every(function (x) { return x && x[1] === m[0][1]; })) {
+      var n = m.map(function (x) { return +x[2]; }).sort(function (a, b) { return a - b; });
+      var run = n.every(function (v, i) { return !i || v === n[i - 1] + 1; });
+      return m[0][1] + (run && n.length > 2 ? n[0] + '\u2013' + n[n.length - 1] : n.join(', '));
+    }
+    if (slots.every(function (s) { return s === slots[0]; })) return slots[0];
+    var pre = /^(\S+ )/.exec(slots[0]);   // RAM A1, B1, C1
+    if (pre && slots.every(function (s) { return s.indexOf(pre[1]) === 0; })) return pre[1] + slots.map(function (s) { return s.slice(pre[1].length); }).join(', ');
+    return slots.join(', ');
+  }
+  function cellsOf(parts, all, groupOf, gi) {
+    var map = {}, out = [];
+    parts.forEach(function (p) {
+      var k = sig(p, gi(groupOf(p)));
+      (map[k] = map[k] || []).push(p);
+    });
+    parts.forEach(function (p) {
+      var m = map[sig(p, gi(groupOf(p)))];
+      if (m.length > 1 && kindOf(p) !== 'chipset' && (all || (p.state === 'free' && m.length > 2))) {
+        if (m[0] === p) out.push({ p: p, m: m, g: groupOf(p) });
+      } else out.push({ p: p, m: [p], g: groupOf(p) });
+    });
+    return out;
+  }
+  function together(cells) {      // keep members of one group side by side
+    var out = [];
+    cells.forEach(function (c) {
+      if (out.indexOf(c) >= 0) return;
+      out.push(c);
+      if (c.g) cells.forEach(function (d) { if (d.g === c.g && out.indexOf(d) < 0) out.push(d); });
+    });
+    return out;
+  }
+
+  // ---------- main ----------
+  function drawWiring(data) {
+    data = data && typeof data === 'object' ? data : {};
+    var cpus = arr(data.cpus), parts = arr(data.parts), groups = arr(data.groups);
+    var gpuNo = new Map(), n = 0;
+    parts.forEach(function (p) { if (p.kind === 'gpu' && p.state !== 'free') gpuNo.set(p, ++n); });
+    var chip = parts.filter(function (p) { return p.kind === 'chipset'; })[0] || null;
+    function groupOf(p) {
+      for (var i = 0; i < groups.length; i++) {
+        if (str(p.id) && str(groups[i].label) && Array.isArray(groups[i].members) && groups[i].members.indexOf(p.id) >= 0) return groups[i];
+      }
+      return null;
+    }
+    function gi(g) { return groups.indexOf(g); }
+    function cpuIdx(p) { for (var i = 0; i < cpus.length; i++) if (str(cpus[i].id) && cpus[i].id === p.parent) return i; return -1; }
+
+    function lines(cell, w) {
+      var p = cell.p, k = kindOf(p), name = str(p.name), det = str(p.detail), out = [];
+      if (k === 'gpu') {
+        var bw = /[,;\u00b7|]?\s*(memory\s+)?(bandwidth\s*:?\s*)?~?\d[\d.,]*\s*[GMT]i?B\/s(\s*(memory\s+)?bandwidth)?/gi;
+        name = name.replace(bw, '').trim(); det = det.replace(bw, '').trim();
+      }
+      if (!name) name = p.state === 'free' ? 'Free slot' : k === 'other' ? 'Name not given' : KIND[k][0];
+      if (det && name.toLowerCase().indexOf(det.toLowerCase()) >= 0) det = '';
+      if (cell.m.length > 1) name = cell.m.length + ' \u00d7 ' + name;
+      var ro = role(p);
+      if (ro && name.toLowerCase().indexOf(ro.toLowerCase()) < 0) wrap(ro, w, F, true).forEach(function (s) { out.push({ s: s, bold: true, fill: shade(KIND[k][1], -0.3) }); });
+      wrap(name, w, F, true).forEach(function (s) { out.push({ s: s, bold: true, fill: p.state === 'used' || !p.state ? INK : DIM }); });
+      wrap(det, w, F).forEach(function (s) { out.push({ s: s, fill: DIM }); });
+      if (p.state === 'unused' && !/not (connected|in use)|unused/i.test(name + det)) out.push({ s: 'not in use', fill: DIM });
+      if (cell.nolink) wrap('connection not known', w, F).forEach(function (s) { out.push({ s: s, fill: DIM }); });
+      if (cell.tag && cell.g) wrap(cell.g.label, w, F, true).forEach(function (s) { out.push({ s: s, bold: true, fill: '#9a5b00' }); });
+      var b = badge(p);
+      if (b) out.push({ s: b, badge: true });
+      return out;
+    }
+    function pillLines(cell, w) {
+      var p = cell.p, s = cell.bus ? null : speed(p), out = wrap(slotRange(cell.m.map(function (q) { return str(q.slot); })), w, F, true)
+        .map(function (t) { return { s: t, bold: true }; });
+      if (s !== null) wrap(fmt(s) + (p === chip ? ' shared' : cell.m.length > 1 ? ' each' : ''), w, F).forEach(function (t) { out.push({ s: t }); });
+      else if (p === chip) out.push({ s: 'shared' });
+      return out;
+    }
+
+    // One attempt at the page, on a canvas of cw \u00d7 ch units.
+    function layout(cw, ch, all, force) {
+      var L = { ok: true }, M = 20, CHIPW = 196, MIN = 98, i;
+      var regs = cpus.map(function () { return { top: [], bot: [] }; }), low = [], order = { gpu: 1, card: 2, other: 3, audio: 3, usb: 4, net: 5, sata: 6, nvme: 7 };
+      cpus.forEach(function (c, ci) {
+        var mine = parts.filter(function (p) { return cpuIdx(p) === ci; });
+        var g = regs[ci], t = g.top = together(cellsOf(mine.filter(function (p) { return p.kind === 'ram'; }), all, groupOf, gi));
+        g.gbs = speed({ speedGBs: c.ramGBs });
+        g.bus = (t.length > 0 && g.gbs !== null) || (t.length > 1 && t.every(function (q) { return speed(q.p) !== null && speed(q.p) === speed(t[0].p); }));
+        g.same = g.bus && t.length > 1 && t.every(function (q) { return q.m.length === 1 && !q.g && q.p.state === 'used' && q.p.upgrade !== 'soldered' && sig(q.p, -1) === sig(t[0].p, -1); });
+        if (g.bus) t.forEach(function (q) { q.bus = true; });
+        var b = cellsOf(mine.filter(function (p) { return p.kind !== 'ram'; }), all, groupOf, gi);
+        b.forEach(function (c, j) {
+          var cross = c.g && parts.some(function (q) { return groupOf(q) === c.g && cpuIdx(q) >= 0 && cpuIdx(q) !== ci; });
+          var key = cross ? 9 : order[kindOf(c.p)] || 3;
+          if (ci > 0) key = cross ? 0 : 10 - key;
+          if (c.p === chip) key = cpus.length === 1 ? 2.5 : ci > 0 ? 11 : 0;
+          c.key = key * 1000 + j;
+        });
+        b.sort(function (x, y) { return x.key - y.key; });
+        regs[ci].bot = together(b);
+      });
+      var rest = parts.filter(function (p) { return cpuIdx(p) < 0; });
+      var kids = rest.filter(function (p) { return chip && p !== chip && (p.parent === 'chipset' || (str(chip.id) && p.parent === chip.id)); });
+      low = together(cellsOf(kids, all, groupOf, gi));
+      var orphans = cellsOf(rest.filter(function (p) { return kids.indexOf(p) < 0 && p !== chip; }), all, groupOf, gi);
+      orphans.forEach(function (c) { c.nolink = true; });
+      low = low.concat(orphans);
+      var chipLoose = chip && cpuIdx(chip) < 0;
+
+      // widths
+      function need(cells) { return cells.reduce(function (s, c) { return s + (c.p === chip ? CHIPW : MIN); }, 0); }
+      function want(cells) { return cells.reduce(function (s, c) { return s + (c.p === chip ? CHIPW : 124); }, 0); }
+      var minCpu = cpus.length > 1 ? 400 : 420, avail = cw - 2 * M;
+      if (cpus.length > 2) minCpu = 268;
+      var needs = regs.map(function (g) { return Math.max(minCpu, want(g.top), want(g.bot)); });
+      var sum = needs.reduce(function (a, b) { return a + b; }, 0) || 1;
+      if (cpus.length * minCpu > avail + 1) L.ok = false;
+      var x = M;
+      regs.forEach(function (g, gi) { g.x = x; g.w = avail * needs[gi] / sum; x += g.w; g.cx = g.x + g.w / 2; });
+
+      function place(cells, x0, w, most) {
+        var row = { cells: cells, stag: false }, cn = 0, chipIn = false;
+        cells.forEach(function (c) { if (c.p === chip) chipIn = true; else cn++; });
+        var left = w - (chipIn ? CHIPW : 0), cell = cn ? Math.min(most || 158, left / cn) : 0;
+        if (cn && cell < MIN - 0.5) {
+          if (cw < W - 1) L.ok = false;
+          row.stag = true;
+          cell = left / (cn + 1);
+          if (2 * cell - 16 < 84) L.ok = false;
+        }
+        var used = cell * cn + (chipIn ? CHIPW : 0), px = x0 + (w - used) / 2, k = 0;
+        cells.forEach(function (c) {
+          if (c.p === chip) { c.x = px + (row.stag ? cell / 2 : 0) + 44; c.l = px; c.rr = px + CHIPW; c.sub = 0; px += CHIPW; return; }
+          c.x = px + cell / 2; c.l = px; c.rr = px + cell; px += cell;
+          c.sub = row.stag ? k++ % 2 : 0;
+          c.tw = row.stag ? 2 * cell - 16 : cell - 12;
+        });
+        return row;
+      }
+      var tops = regs.map(function (g) { var t = place(g.top, g.x, g.w, g.same ? 104 : 0); if (g.same && !t.stag) {
+        var tl = lines({ p: g.top[0].p, m: g.top }, g.w - 20), one = tl.filter(function (l) { return !l.badge; });
+        t.title = [{ s: one.map(function (l) { return l.s; }).join(' \u00b7 '), bold: true, fill: INK }].concat(tl.filter(function (l) { return l.badge; }));
+        if (tw(t.title[0].s, F, true) > g.w - 20) t.title = tl;
+      } return t; });
+      var bots = regs.map(function (g) { return place(g.bot, g.x, g.w); });
+      var lowRow = place(low, M, avail);
+      var flat = [];
+      bots.forEach(function (b) { flat = flat.concat(b.cells); });
+
+      // group frames where members sit side by side, otherwise a tag on each member
+      var frames = [];
+      function frame(cells, stag, where) {
+        groups.forEach(function (g) {
+          var idx = []; cells.forEach(function (c, j) { if (c.g === g) idx.push(j); });
+          if (!idx.length) return;
+          var total = parts.filter(function (p) { return groupOf(p) === g; }).length;
+          var here = idx.reduce(function (s, j) { return s + cells[j].m.length; }, 0);
+          var a = cells[idx[0]], b = cells[idx[idx.length - 1]];
+          if (!stag && here === total && idx[idx.length - 1] - idx[0] === idx.length - 1 && where !== 'top') {
+            frames.push({ g: g, a: a, b: b, where: where, t: wrap(g.label, b.rr - a.l - 14, F, true) });
+          } else idx.forEach(function (j) { cells[j].tag = true; });
+        });
+      }
+      tops.forEach(function (t) { frame(t.cells, t.stag, 'top'); });
+      frame(flat, bots.some(function (b) { return b.stag; }), 'bot');
+      frame(low, lowRow.stag, 'low');
+
+      // measure
+      function measure(rows) {
+        var m = [null, null];
+        rows.forEach(function (row) {
+          row.cells.forEach(function (c) {
+            c.s = shape(c.p); c.d = dims(c.s);
+            c.t = row.title ? [] : lines(c, c.p === chip ? CHIPW - 92 : c.tw);
+            c.pl = pillLines(c, c.p === chip ? 130 : Math.min(c.tw, 130));
+            c.pw = c.pl.reduce(function (q, l) { return Math.max(q, tw(l.s, F, l.bold)); }, 0) + 10;
+            var q = m[c.sub] = m[c.sub] || { p: 0, b: 0, t: 0 };
+            q.p = Math.max(q.p, c.pl.length * 13 + 5);
+            q.b = Math.max(q.b, c.d.h + 5 * copies(c.m.length));
+            if (c.p !== chip) q.t = Math.max(q.t, (row.title || c.t).length * LH + 4);
+          });
+        });
+        return m.filter(Boolean);
+      }
+      // wires: ports in the same order as the targets, nested lanes, so none cross
+      function lanes(cells, hubX, hubHalf) {
+        var c = cells.filter(function (q) { return !q.nolink && !(q.p === chip && chipLoose); }), cnt = c.length;
+        c.forEach(function (q) { q.th = thick(speed(q.p)); });
+        var mx = c.reduce(function (a, q) { return Math.max(a, q.th); }, 0);
+        var gap = Math.min(Math.max(mx + 5, 12), cnt > 1 ? 2 * hubHalf / (cnt - 1) : 99), lf = [], rt = [];
+        c.forEach(function (q, j) {
+          q.port = hubX + (j - (cnt - 1) / 2) * gap;
+          if (Math.abs(q.port - q.x) < 3) { q.port = q.x; q.lane = -1; } else (q.x < q.port ? lf : rt).push(q);
+        });
+        lf.forEach(function (q, j) { q.lane = j; });
+        rt.reverse().forEach(function (q, j) { q.lane = j; });
+        var k = Math.max(lf.length, rt.length);
+        return { n: k, step: mx + 4, h: k ? (k - 1) * (mx + 4) + mx : 0 };
+      }
+      var mT = measure(tops), mB = measure(bots), mL = measure([lowRow]);
+      function sumh(m) { return m.reduce(function (s, q) { return s + q.p + q.b + q.t + 8; }, 0); }
+      var lT = tops.map(function (t, j) {
+        var g = regs[j];
+        if (!g.bus) return lanes(t.cells, g.cx, 52);
+        var v = g.gbs !== null ? g.gbs : speed(t.cells[0].p), th = thick(v);
+        t.cells.forEach(function (c) { c.th = Math.min(5, th); });
+        return { bus: true, th: th, v: v, t: g.gbs !== null ? 'up to ' + fmt(v) + ' together' : fmt(v) + ' each', h: th + 26 };
+      });
+      var lB = bots.map(function (t, j) { return lanes(t.cells, regs[j].cx, 52); });
+      var chipCell = flat.filter(function (c) { return c.p === chip; })[0];
+      if (chip && !chipCell) {      // chipset with no known processor
+        chipCell = { p: chip, m: [chip], g: null, x: cw / 2 - 40, sub: 0, nolink: true };
+        chipCell.l = chipCell.x - 44; chipCell.rr = chipCell.l + CHIPW;
+        var solo = { cells: [chipCell] };
+        if (flat.length) { L.solo = true; }
+        L.soloM = measure([solo])[0];
+      }
+      var lL = chipCell ? lanes(low, chipCell.x, 34) : { n: 0, step: 0, h: 0 };
+      var linked = low.filter(function (c) { return !c.nolink; });
+      if (chipCell && linked.length > 1) {
+        lL = { bar: true, th: speed(chip) === null ? 1.2 : Math.max(3, thick(speed(chip))), t: 'Everything on this line shares ' + (speed(chip) === null ? 'one link' : fmt(speed(chip))) };
+        lL.h = 17 + lL.th;
+      }
+      function maxh(a) { return a.reduce(function (s, q) { return Math.max(s, q.h); }, 0); }
+      var fB = frames.filter(function (f) { return f.where === 'bot'; }).reduce(function (s, f) { return Math.max(s, f.t.length * LH + 6); }, 0);
+      var fL = frames.filter(function (f) { return f.where === 'low'; }).reduce(function (s, f) { return Math.max(s, f.t.length * LH + 6); }, 0);
+      var hasCpu = cpus.length > 0, cpuH = hasCpu ? 89 + (cpus.length > 2 ? 34 : 0) : 0, soloH = L.soloM ? L.soloM.p + L.soloM.b + 20 : 0;
+      var total = sumh(mT) + maxh(lT) + cpuH + maxh(lB) + sumh(mB) + fB + soloH + lL.h + sumh(mL) + fL;
+      var gaps = (mT.length ? 1 : 0) * 2 + (mB.length ? 2 : 0) + (mL.length ? 2 : 0);
+      var spare = ch - total - gaps * 5;
+      if (spare < 0) L.ok = false;
+      if (!L.ok && !force) return null;
+      var G = 5 + Math.max(0, Math.min(15, spare / Math.max(1, gaps)));
+      var y = Math.max(0, (ch - total - gaps * G) / 2);
+
+      // ---------- draw ----------
+      var wires = '', blocks = '', labels = '', under = '';
+      function wire(pts, q, col) {
+        var p = q.p, sp = speed(p), c = p.state === 'unused' ? '#cbd5e1' : sp === null ? '#64748b' : col;
+        wires += '<path d="M' + pts.map(function (a) { return r(a[0]) + ' ' + r(a[1]); }).join('L') + '" fill="none" stroke="' + c + '" stroke-width="' + r(q.th) +
+          '" stroke-linejoin="round"' + (p.state === 'free' ? ' stroke-dasharray="7 4"' : '') + '/>';
+      }
+      function clean(pts) { return pts.filter(function (a, j) { return !j || Math.abs(a[0] - pts[j - 1][0]) > 0.05 || Math.abs(a[1] - pts[j - 1][1]) > 0.05; }); }
+      function drawText(t, x0, y0, anchor) {
+        t.forEach(function (l, j) {
+          var yy = y0 + j * LH + 10.5;
+          if (l.badge) {
+            var w = tw(l.s, F - 0.5, true) + 10, bx = anchor === 'start' ? x0 : anchor === 'end' ? x0 - w : x0 - w / 2, unk = /not known/.test(l.s);
+            labels += '<rect x="' + r(bx) + '" y="' + r(yy - 10) + '" width="' + r(w) + '" height="13.4" rx="3" fill="' + (l.s === 'FREE' ? GREEN : l.s === 'SOLDERED' ? RED : '#fff') +
+              '" stroke="' + (unk ? '#94a3b8' : l.s === 'FREE' || /^usually/.test(l.s) ? GREEN : RED) + '" stroke-width=".9"' + (unk ? ' stroke-dasharray="2.5 2"' : '') + '/>' +
+              text(bx + w / 2, yy + 0.4, l.s, { size: F - 0.5, bold: !unk, fill: unk ? DIM : /^(SOLDERED|FREE)$/.test(l.s) ? '#fff' : /^usually/.test(l.s) ? GREEN : RED });
+          } else labels += text(x0, yy, l.s, { bold: l.bold, fill: l.fill, anchor: anchor || 'middle' });
+        });
+      }
+      function pill(c, py) {
+        if (!c.pl.length) return;
+        var h = c.pl.length * 13 + 5, col = KIND[kindOf(c.p)][1];
+        labels += '<rect x="' + r(c.x - c.pw / 2) + '" y="' + r(py) + '" width="' + r(c.pw) + '" height="' + h + '" rx="' + (c.pl.length > 1 ? 7 : 9) + '" fill="#fff" stroke="' + col + '" stroke-width=".9"' +
+          (c.p.state === 'free' ? ' stroke-dasharray="3 2.4"' : '') + '/>';
+        c.pl.forEach(function (l, j) { labels += text(c.x, py + 12.5 + j * 13, l.s, { bold: l.bold, fill: l.bold ? INK : DIM }); });
+      }
+      function body(c, by) {
+        var k = kindOf(c.p), col = KIND[k][1], cp = copies(c.m.length), o = { pale: c.p.state === 'unused' };
+        if (o.pale) blocks += '<g opacity=".45">';
+        for (var j = cp; j >= 0; j--) blocks += block(c.s, c.x + 5 * j, by - 5 * j, col, {});
+        if (o.pale) blocks += '</g>';
+        if (gpuNo.has(c.p)) {
+          var nums = c.m.map(function (q) { return gpuNo.get(q); });
+          var lab = 'GPU' + nums[0] + (nums.length > 1 ? '\u2013' + nums[nums.length - 1] : '');
+          if (nums[nums.length - 1] - nums[0] !== nums.length - 1) lab = 'GPU ' + nums.join(',');
+          var gy = by - c.d.h + (c.s.a + c.s.b) / 4, gw = tw(lab, 12, true) + 8;
+          if (c.s.t === 'gpu') labels += '<rect x="' + r(c.x - gw / 2) + '" y="' + r(gy - 7.5) + '" width="' + r(gw) + '" height="15" rx="4" fill="' + KIND.gpu[1] + '" stroke="#fff" stroke-width="1"/>';
+          labels += text(c.x, gy + 4.2, lab, { bold: true, size: 12, fill: c.s.t === 'gpu' ? '#fff' : '#1e1b4b' });
+        }
+      }
+      // rows below a hub
+      function below(cells, m, hubBottom, y0, ln, fh, frameSet) {
+        var tops2 = [], yy = y0;
+        m.forEach(function (q) { tops2.push(yy); yy += q.p + q.b + q.t + 8; });
+        cells.forEach(function (c) {
+          var q = m[c.sub], py = tops2[c.sub], by = py + q.p + 6 + q.b, h = c.pl.length ? c.pl.length * 13 + 5 : 0, pt = py + q.p - h;
+          c.by = by;
+          if (c.port !== undefined) {
+            var ly = ln.bar ? ln.y + ln.h - ln.th / 2 : c.lane < 0 ? pt : ln.y + c.th / 2 + c.lane * ln.step, col = KIND[kindOf(c.p)][1];
+            var ps = ln.bar ? [[c.x, ly], [c.x, h ? pt : by + topAt(c.s, 0, c.m.length) + 3]] : [[c.port, hubBottom(c.port) - 4], [c.port, ly], [c.x, ly], [c.x, h ? pt : by + topAt(c.s, 0, c.m.length) + 3]];
+            wire(clean(ps), c, col);
+            if (h) wire([[c.x, pt + h], [c.x, by + topAt(c.s, 0, c.m.length) + 3]], c, col);
+          }
+          pill(c, pt); body(c, by);
+          if (c.p === chip) drawText(c.t, c.x + c.d.w / 2 + 7, by - c.d.h / 2 - c.t.length * LH / 2, 'start');
+          else drawText(c.t, c.x, by + 4);
+        });
+        frameSet.forEach(function (f) {
+          var a = f.a, q = m[0], t = tops2[0] + q.p + 3, b = tops2[0] + q.p + 6 + q.b + q.t + f.t.length * LH + 5;
+          under += '<rect x="' + r(a.l + 2) + '" y="' + r(t) + '" width="' + r(f.b.rr - a.l - 4) + '" height="' + r(b - t) + '" rx="7" fill="#fff8ec" stroke="#d9a04a" stroke-width="1"/>';
+          f.t.forEach(function (s, j) { labels += text((a.l + f.b.rr) / 2, b - 6 - (f.t.length - 1 - j) * LH, s, { bold: true, fill: '#9a5b00' }); });
+        });
+        return yy + fh;
+      }
+
+      // memory row (mirrored: text on top, wire leaves underneath)
+      if (mT.length) {
+        var bases = [], ty = y;
+        for (i = mT.length - 1; i >= 0; i--) { bases[i] = ty; ty += mT[i].p + mT[i].b + mT[i].t + 8; }
+        var laneH = maxh(lT), laneBot = ty + G + laneH, cpuTop = laneBot + G;
+        tops.forEach(function (row, ri) {
+          var bus = lT[ri].bus ? lT[ri] : null, hx = regs[ri].cx, barY = ty + G + (bus ? bus.th / 2 : 0);
+          if (bus) {
+            var xs = row.cells.map(function (c) { return c.x; }).concat(hx), q0 = { p: { speedGBs: bus.v }, th: bus.th };
+            wire([[Math.min.apply(null, xs) - 2.5, barY], [Math.max.apply(null, xs) + 2.5, barY]], q0, KIND.ram[1]);
+            wire([[hx, barY], [hx, cpuTop + 89 + topAt(shape(cpus[ri], true), 0, 1) + 7]], q0, KIND.ram[1]);
+            var bw = tw(bus.t, F, true) + 12, bt = barY + bus.th / 2 + 5;
+            labels += '<rect x="' + r(hx - bw / 2) + '" y="' + r(bt) + '" width="' + r(bw) + '" height="18" rx="9" fill="#fff" stroke="' + KIND.ram[1] + '" stroke-width=".9"/>' + text(hx, bt + 12.8, bus.t, { bold: true });
+          }
+          if (row.title) drawText(row.title, (row.cells[0].x + row.cells[row.cells.length - 1].x) / 2, bases[0] + mT[0].t - 4 - row.title.length * LH);
+          row.cells.forEach(function (c) {
+            var q = mT[c.sub], by = bases[c.sub] + q.t + q.b, h = c.pl.length ? c.pl.length * 13 + 5 : 0, py = by + 6, ln = lT[ri];
+            var s = shape(cpus[ri], true), end = cpuTop + 89 + topAt(s, c.port - regs[ri].cx, 1) + 7, col = KIND.ram[1];
+            var ly = laneBot - c.th / 2 - c.lane * ln.step;
+            var from = h ? py + h : by + botAt(c.s, 0) - 3;
+            if (bus) wire([[c.x, from], [c.x, barY]], { p: { state: c.p.state, speedGBs: bus.v }, th: c.th }, col);
+            else wire(clean([[c.x, from], [c.x, c.lane < 0 ? from : ly], [c.port, c.lane < 0 ? from : ly], [c.port, end]]), c, col);
+            if (h) wire([[c.x, by + botAt(c.s, 0) - 3], [c.x, py]], bus ? { p: { state: c.p.state, speedGBs: bus.v }, th: c.th } : c, col);
+            pill(c, py); body(c, by);
+            drawText(c.t, c.x, by - c.d.h - 5 * copies(c.m.length) - 4 - c.t.length * LH);
+          });
+        });
+        y = cpuTop;
+      }
+      // processors
+      if (hasCpu) {
+        var cb = y + 89, mid = cb - 37 - 8;
+        cpus.forEach(function (c, ci) {
+          var g = regs[ci], s = shape(c, true), last = ci === cpus.length - 1;
+          blocks += block(s, g.cx, cb, CPUC, {});
+          labels += text(g.cx, cb - s.h - 37 + 6, 'CPU' + (ci + 1), { bold: true, size: 17, fill: '#0b2a5e' });
+          var many = cpus.length > 2, tw2 = many && !last ? g.w - 150 : g.w / 2 - 64 - (many ? 6 : 22), t = [];
+          wrap(str(c.name) || 'Processor name not given', tw2, F + 1, true).forEach(function (l) { t.push({ s: l, bold: true }); });
+          if (typeof c.cores === 'number' && c.cores > 0) t.push({ s: c.cores + (c.cores === 1 ? ' core' : ' cores'), fill: DIM });
+          var b = badge(c, true); if (b) t.push({ s: b, badge: true });
+          var leftSide = cpus.length === 2 && ci === 0;
+          drawText(t, leftSide ? g.cx - 74 : g.cx + 74, many ? mid + 20 : mid - t.length * LH / 2, leftSide ? 'end' : 'start');
+          if (!last && str(data.cpuLink)) {
+            var x1 = g.cx + 64, x2 = regs[ci + 1].cx - 64, lt = wrap(data.cpuLink, x2 - x1 - 40, F, true), lx = many ? x1 + (x2 - x1) / 2 : (x1 + x2) / 2;
+            var lw = lt.reduce(function (q, l) { return Math.max(q, tw(l, F, true)); }, 0) + 12, lh = lt.length * 13 + 6, ey = cb - 37 - 3;
+            wires += '<path d="M' + r(x1) + ' ' + r(ey) + 'H' + r(lx - lw / 2) + 'M' + r(lx + lw / 2) + ' ' + r(ey) + 'H' + r(x2) + '" stroke="' + CPUC + '" stroke-width="5" fill="none"/>';
+            labels += '<rect x="' + r(lx - lw / 2) + '" y="' + r(ey - lh / 2) + '" width="' + r(lw) + '" height="' + lh + '" rx="4" fill="#fff" stroke="' + CPUC + '"/>';
+            lt.forEach(function (l, j) { labels += text(lx, ey - lh / 2 + 13 + j * 13, l, { bold: true, fill: '#0b2a5e' }); });
+          }
+        });
+        y = cb + cpuH - 89;
+      }
+      // direct parts
+      if (mB.length) {
+        var y1 = y + G, yb = y1 + maxh(lB) + G, endY = yb;
+        bots.forEach(function (row, ri) {
+          var s = cpus[ri] ? shape(cpus[ri], true) : null, ln = lB[ri]; ln.y = y1;
+          endY = Math.max(endY, below(row.cells, mB, function (px) { return y - cpuH + 89 + botAt(s, px - regs[ri].cx); }, yb, ln, fB,
+            ri === 0 ? frames.filter(function (f) { return f.where === 'bot'; }) : []));
+        });
+        y = endY;
+      }
+      if (L.soloM) { y = below([chipCell], [L.soloM], null, y + 8, null, 0, []); }
+      if (mL.length) {
+        lL.y = y + G;
+        if (lL.bar) {
+          var ba = lL.y + lL.h - lL.th / 2, bx = linked.map(function (c) { return c.x; }).concat(chipCell.x), bq = { p: { speedGBs: chip.speedGBs }, th: lL.th };
+          var x0 = Math.min.apply(null, bx), x9 = Math.max.apply(null, bx), wide = tw(lL.t, F) + 12, right = x9 - chipCell.x >= wide;
+          wire([[chipCell.x, chipCell.by + botAt(chipCell.s, 0) - 4], [chipCell.x, ba]], bq, KIND.chipset[1]);
+          wire([[x0 - lL.th / 2, ba], [x9 + lL.th / 2, ba]], bq, KIND.chipset[1]);
+          labels += text(chipCell.x + (right || chipCell.x < cw / 2 ? 10 : -10), ba - lL.th / 2 - 5, lL.t, { fill: DIM, anchor: right || chipCell.x < cw / 2 ? 'start' : 'end' });
+        }
+        below(low, mL, function (px) { return chipCell.by + botAt(chipCell.s, px - chipCell.x); }, lL.y + lL.h + G, lL, fL,
+          frames.filter(function (f) { return f.where === 'low'; }));
+      }
+      L.svg = under + wires + blocks + labels;
+      return L;
+    }
+
+    // ---------- legend (only what is present) ----------
+    var items = [], seen = {}, sp = [];
+    if (cpus.length) items.push({ sw: CPUC, t: 'Processor' });
+    parts.forEach(function (p) {
+      var k = kindOf(p), s = speed(p);
+      if (!seen[k]) { seen[k] = 1; items.push({ sw: KIND[k][1], t: KIND[k][0] }); }
+      if (s !== null && sp.indexOf(s) < 0) sp.push(s);
+    });
+    cpus.forEach(function (c) { var v = speed({ speedGBs: c.ramGBs }); if (v !== null && sp.indexOf(v) < 0) sp.push(v); });
+    function any(f) { return parts.some(f); }
+    function viaCpu(p) { var i = p.kind === 'ram' ? cpuIdx(p) : -1; return i >= 0 && speed({ speedGBs: cpus[i].ramGBs }) !== null; }
+    sp.sort(function (a, b) { return a - b; });
+    if (sp.length > 1) items.push({ line: [thick(sp[0]), thick(sp[sp.length - 1])], t: 'Thicker wire = faster (' + fmt(sp[0]) + ' to ' + fmt(sp[sp.length - 1]) + ')' });
+    if (any(function (p) { return speed(p) === null && !viaCpu(p); })) items.push({ line: [1.2], c: '#64748b', t: 'Thin grey wire = speed not known' });
+    if (any(function (p) { return p.state === 'free'; })) items.push({ line: [3], dash: 1, t: 'Dashed = free, nothing in it' });
+    if (any(function (p) { return p.state === 'unused'; })) items.push({ line: [3], c: '#cbd5e1', t: 'Pale = fitted, not in use' });
+    var bs = parts.map(function (p) { return badge(p); }).concat(cpus.map(function (c) { return badge(c, true); }));
+    if (bs.indexOf('SOLDERED') >= 0) items.push({ b: 'SOLDERED', t: 'Fixed to the board, cannot be swapped' });
+    if (bs.indexOf('FREE') >= 0) items.push({ b: 'FREE', t: 'Nothing in it, as far as the scan can see' });
+    if (bs.indexOf('usually replaceable') >= 0) items.push({ b: 'usually replaceable', t: 'Not proven by the scan' });
+    if (bs.indexOf('partly soldered') >= 0) items.push({ b: 'partly soldered', t: 'Some of it is fixed' });
+    if (bs.indexOf('upgrade not known') >= 0) items.push({ b: 'upgrade not known', t: 'Check if it can be replaced' });
+    var rows = [[]], lx = 0;
+    items.forEach(function (it) {
+      it.iw = it.sw ? 18 : it.line ? it.line.length * 24 + 4 : tw(it.b, 11, true) + 15;
+      it.w = it.iw + tw(it.t, 11) + 16;
+      if (lx + it.w > W - 100 && rows[rows.length - 1].length) { rows.push([]); lx = 0; }
+      rows[rows.length - 1].push(it); lx += it.w;
+    });
+    if (!items.length) rows = [];
+    var legH = rows.length * 19, legY = H - 24 - legH, foot = '';
+    rows.forEach(function (row, ri) {
+      var x = (W - row.reduce(function (s, it) { return s + it.w; }, -16)) / 2, yy = legY + ri * 19 + 13;
+      row.forEach(function (it) {
+        if (it.sw) foot += '<rect x="' + r(x) + '" y="' + r(yy - 9.5) + '" width="12" height="11" rx="2" fill="' + it.sw + '"/>';
+        else if (it.line) it.line.forEach(function (t, j) { foot += '<path d="M' + r(x + j * 24) + ' ' + r(yy - 4) + 'h20" stroke="' + (it.c || DIM) + '" stroke-width="' + r(t) + '"' + (it.dash ? ' stroke-dasharray="5 3"' : '') + '/>'; });
+        else {
+          var so = /^(SOLDERED|FREE)$/.test(it.b), bc = /^(FREE|usually)/.test(it.b) ? GREEN : RED, un = /not known/.test(it.b);
+          foot += '<rect x="' + r(x) + '" y="' + r(yy - 10) + '" width="' + r(it.iw - 5) + '" height="13.4" rx="3" fill="' + (so ? bc : '#fff') + '" stroke="' + (un ? '#94a3b8' : bc) + '"' + (un ? ' stroke-dasharray="2.5 2"' : '') + '/>' +
+            text(x + (it.iw - 5) / 2, yy + 0.4, it.b, { size: 11, bold: !un, fill: so ? '#fff' : un ? DIM : bc });
+        }
+        foot += text(x + it.iw, yy, it.t, { size: 11, anchor: 'start', fill: DIM });
+        x += it.w;
+      });
+    });
+    var ny = legY - 38, cnt = [cpus.length + (cpus.length === 1 ? ' processor' : ' processors'), parts.length + (parts.length === 1 ? ' part' : ' parts')].join(' \u00b7 '), title = wrap(str(data.board) || 'Computer wiring', W - 260, 19, true);
+    if (rows.length) foot = '<rect x="36" y="' + (legY - 6) + '" width="' + (W - 72) + '" height="' + (legH + 12) + '" rx="7" fill="#f8fafc" stroke="#cbd5e1"/>' + foot;
+    foot = '<rect x="180" y="' + ny + '" width="' + (W - 360) + '" height="23" rx="5" fill="#fff7e0" stroke="#e0a92e"/>' + text(W / 2, ny + 15.6, NOTICE, { size: 12, bold: true, fill: '#6b4700' }) + foot;
+    var head = '';
+    title.forEach(function (t, j) { head += text(36, 32 + j * 22, t, { size: 19, bold: true, anchor: 'start' }); });
+    head += text(W - 36, 32, cnt, { anchor: 'end', fill: DIM }) + '<rect x="36" y="' + (19 + title.length * 22) + '" width="' + (W - 72) + '" height="1" fill="#cbd5e1"/>';
+    // one plain sentence: what is free
+    var free = {}, ram = parts.filter(function (p) { return p.kind === 'ram'; }), say = [];
+    parts.forEach(function (p) { if (p.state === 'free' && p.upgrade !== 'soldered') free[kindOf(p)] = (free[kindOf(p)] || 0) + 1; });
+    var word = { ram: ['memory slot', 'memory slots'], gpu: ['card slot', 'card slots'], card: ['card slot', 'card slots'], nvme: ['NVMe slot', 'NVMe slots'], sata: ['SATA port for a drive', 'SATA ports for drives'], net: ['network port', 'network ports'], usb: ['USB or Thunderbolt port', 'USB or Thunderbolt ports'], audio: ['sound port', 'sound ports'], chipset: ['slot', 'slots'], other: ['slot', 'slots'] };
+    if (free.gpu) { free.card = (free.card || 0) + free.gpu; delete free.gpu; }
+    ['ram', 'card', 'nvme', 'sata', 'net', 'usb', 'audio', 'other'].forEach(function (k) { if (free[k]) say.push(free[k] + ' ' + word[k][free[k] > 1 ? 1 : 0]); });
+    var plain = say.length ? 'Free: ' + say.join(', ') + '.' : 'No free slot was found.';
+    if (ram.length && !free.ram && !data.quiet) plain += ram.every(function (p) { return p.upgrade === 'soldered'; }) ? ' The memory is soldered, so it cannot be upgraded.' : ram.every(function (p) { return p.upgrade === 'replaceable'; }) ? (ram.length === 1 ? ' The only memory slot is' : ram.length === 2 ? ' Both memory slots are' : ' All ' + ram.length + ' memory slots are') + ' full, so more memory means swapping ' + (ram.length === 1 ? 'the stick.' : 'sticks.') : '';
+    if (parts.length) { head += text(36, 38 + title.length * 22, plain, { size: 13, bold: true, anchor: 'start', fill: GREEN }); }
+    var y0 = 48 + title.length * 22, area = ny - 8 - y0, res = null, k = 1;
+    // small computers are drawn larger; full detail first, then collapse identical parts, only then make the drawing smaller
+    [[1.3, 0.93, false], [1, 0.93, true], [0.92, 0.84, false], [0.92, 0.3, true]].some(function (q) {
+      for (k = q[0]; k >= q[1] - 1e-6; k -= 0.01) if ((res = layout(W / k, area / k, q[2]))) return true;
+      return false;
+    });
+    if (!res) res = layout(W / k, area / k, true, true);
+    var U = 0.75;
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 842 595" width="297mm" height="210mm" font-family="Arial, Helvetica, \'Liberation Sans\', sans-serif" role="img" aria-label="' +
+      esc(data.board || 'Computer wiring') + '" data-scale="' + r(k * 100) + '"><defs><linearGradient id="mbMetal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6f8fa"/><stop offset=".45" stop-color="#cdd5de"/><stop offset=".6" stop-color="#e9edf2"/><stop offset="1" stop-color="#b3bfcc"/></linearGradient></defs><rect width="842" height="595" fill="#fff"/>' +
+      toPage(head + foot, U, 0) + toPage(res.svg, U * k, U * y0) + '</svg>';
+  }
+  root.drawWiring = drawWiring;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
 (function(){
 var get=function(i){return document.getElementById(i).textContent.replace(/<\\\//g,'</').replace(/\r/g,'')};
 var esc=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
-var F={},order=['machine','os','cpu','ram','ramtotal','gpu','slot','disk','share'];order.forEach(function(k){F[k]=[]});
+var F={},order=['machine','os','cpu','ram','ramtotal','gpu','slot','disk','share','upgrade'];order.forEach(function(k){F[k]=[]});
 get('facts').split('\n').forEach(function(l){var f=l.split('\t');if(F[f[0]])F[f[0]].push(f)});
 var out=[],w=function(s){out.push(s)},M=F.machine[0]||[],O=F.os[0]||[],T=F.ramtotal[0]||[];
 var lanes=function(n,g){return n?n+(n==1?' lane':' lanes')+(g?', PCIe '+g+'.0':''):(g&&/[A-Za-z]/.test(g)?g:'')};
@@ -56,7 +752,52 @@ row('RAM',F.ram.map(ramBox),F.ram.some(function(r){return r[7]=='soldered'})?'so
 row('Graphics inside the processor',gpuIn.map(function(g){return '<div class="box"><b>GPU '+esc(g[1])+'</b>'+esc(g[2])+'<small>'+(g[12]=='yes'?'uses the RAM':esc(g[3]?g[3]+' GB':''))+'</small></div>'}));
 var inl=function(s){return esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')};
 var sh0=get('report').split('\n## In short\n')[1];if(sh0)w('<h2>In short</h2><ul>'+sh0.split('\n## ')[0].split('\n').filter(function(x){return /^- /.test(x)}).map(function(x){return '<li>'+inl(x.slice(2))+'</li>'}).join('')+'</ul>');
-/* wiring */
+/* from the scan to the drawing; what the scan doesn't know stays unknown */
+var wiringData=function(){
+var U={},rate=[0,.25,.5,.985,1.969,3.938,7.56],parts=[],cp=F.cpu.length?F.cpu:[['cpu','1','Processor']],mac=/^Apple/.test(M[2]||''),desk=M[1]=='desktop'&&!mac,fixed=M[1]=='laptop'||mac&&!/Mac Pro/.test(M[2]);
+F.upgrade.forEach(function(u){U[u[1]]=[u[2],u[3]||'']});var quiet=!F.upgrade.length;
+var up=function(k){return quiet?'replaceable':U[k]?U[k][0]:'unknown'};
+var pcie=function(n,g){return +n&&rate[+g]?Math.round(n*rate[+g]*10)/10:null};
+var bits=function(t){var m=/([\d.]+) ?([GM])(?:b|bit)?(?:\/s|ps)/i.exec(t||'');return m?m[1]*(m[2]=='M'?.001:1):0};
+var cut=function(t){return t.replace(/[,-]?\s*(SXM\d-|PCIE-)?\d+(\.\d+)? ?[GT]B$/i,'').trim()};
+var size=function(n){return n?(n>=1000?Math.round(n/100)/10+' TB':n+' GB'):''};
+var diskAt={};F.disk.forEach(function(d){if(d[5]&&!/^RAID|Fusion/.test(d[4]))diskAt[d[5]]=d});
+var gmem=function(g){var m=g[3]?[0,g[3]]:new RegExp('\n- GPU '+g[1]+': [^\n]*?, ([0-9.]+) GB').exec(get('report'));return m?m[1]+' GB':''};
+var sata=0;F.slot.forEach(function(s){if(s[2]=='SATA'&&!sata)sata=bits(s[5])});
+F.ram.forEach(function(r){var e=r[7]=='empty',s=r[7]=='soldered';parts.push({id:r[1],kind:'ram',slot:r[1],name:e?'Free RAM slot':(r[2]?r[2]+' GB ':'')+(r[3]||'RAM')+(r[4]?'-'+r[4]:''),detail:e?'':T[4]=='yes'?'ECC':'',parent:'c'+(r[5]||1),state:e?'free':'used',upgrade:s?(quiet?'replaceable':'soldered'):e?'replaceable':up('RAM')=='partly'?'replaceable':up('RAM')})});
+if(!F.ram.length&&T[1])parts.push({id:'ram',kind:'ram',slot:'',name:T[1]+' GB RAM',detail:'',parent:'c1',state:'used',upgrade:up('RAM')});
+F.slot.forEach(function(s){
+ if(s[2]=='PCIe port')return;
+ var k=s[2],g=gpuAt[s[1]],t=what(s)||'',free=!s[6]&&!g,off=/not connected$/.test(t),p={id:s[1],slot:s[1],name:t,detail:'',parent:s[9]=='chipset'?'chipset':'c'+(s[3]||1),state:free?'free':off?'unused':'used',speedGBs:null,upgrade:'replaceable'},m;
+ if(k=='PCIe'||k=='NVMe')p.speedGBs=free?pcie(s[4],s[5]):pcie(s[7]||s[4],gen(s));
+ else if(k=='SATA')p.speedGBs=(bits(s[5])||sata)/10||null;
+ else p.speedGBs=bits(s[5])/8||null;
+ if(k=='PCIe'){p.kind=g?'gpu':'card';if(g){p.name=cut(g[2]);p.detail=gmem(g)}else if(free)p.name='Free PCIe'+(s[5]?' '+s[5]+'.0':'')+(s[4]?' x'+s[4]:'');if(!free&&fixed){p.upgrade='unknown';p.fixed=quiet;p.chip=1}}
+ else if(k=='NVMe'||k=='SATA'){p.kind=k.toLowerCase();var d=diskAt[s[1]];
+  if(free)p.name='Free '+k+(k=='SATA'?' port':' slot');
+  else{m=/([\d.]+) ?([GT])B$/.exec(t);p.name=cut(t)||t;p.detail=(d&&+d[3]?size(+d[3]):m?size(m[1]*(m[2]=='T'?1000:1)):'')+(d&&/HDD/.test(d[4])||/HDD/.test(t)?' hard disk':'');
+   var hd=/hard disk/.test(p.detail),x=hd&&U['hard disk']?up('hard disk'):up('SSD');
+   if(!quiet&&k=='SATA'&&!mac&&x!='soldered')x='replaceable';
+   if(!quiet&&k=='NVMe'&&x!='replaceable'&&x!='soldered')x=x=='usually'||desk&&!/look up the exact model/.test((U.SSD||[])[1]||'')?'usually':'unknown';
+   p.upgrade=x}}
+ else if(k=='Network'){p.kind='net';m=/^(.*?), (in use|not connected)$/.exec(t);if(m){p.name=m[1];p.detail=m[2]}
+  p.chip=!free&&!/ on USB/.test(t)&&(fixed||/Wi-?Fi/i.test(t));if(p.detail=='in use')p.detail='';
+  p.name=p.name.replace(/^Wi-Fi, (?=.*Wi-?Fi)/,'').replace(/(\d)\(/,'$1 (').replace(/ \S*\*.*$/,'').replace(/\/[\w\/-]+/,'').replace(/ PCI Express| Controller| Network Adapter| Connection/g,'').replace(/ on USB$/,function(){p.detail='on USB';return ''});
+  if(free)p.name='Free network port';p.upgrade=quiet?'replaceable':/Wi-?Fi|wireless/i.test(t)?up('Wi-Fi card'):'replaceable'}
+ else{p.kind='usb';if(free)p.name=k=='USB'?'Free USB':'Free '+k+' port';if(!p.speedGBs)p.detail=s[5]||''}
+ parts.push(p)});
+gpuIn.forEach(function(g){var c=g[12]=='yes';parts.push({id:'g'+g[1],kind:'gpu',slot:c?'Inside the processor':'',name:cut(g[2]),detail:c?'uses the RAM':gmem(g),parent:'c'+(g[5]||1),state:'used',upgrade:c?'inside':quiet?'replaceable':'unknown'})});
+var link=F.share.filter(function(x){return /^chipset/.test(x[1])})[0],on=parts.filter(function(p){return p.parent=='chipset'})[0],usb=link&&/USB/.test(link[3]||'');
+F.disk.forEach(function(d,i){if(d[6]=='external'||d[7]=='external'){parts.push({id:'x'+i,kind:'usb',slot:/USB/.test(d[4])?'USB':'',name:'External drive',detail:size(+d[3]),parent:usb?'chipset':'',state:'used',upgrade:'replaceable'});on=on||usb}});
+if(on||link){var cs=F.slot.filter(function(s){return s[9]=='chipset'&&s[2]!='PCIe port'})[0];parts.push({id:'chipset',kind:'chipset',slot:'',name:'Chipset',detail:'',parent:'c'+(cs&&cs[3]||1),state:'used',speedGBs:link&&+link[2]||null,upgrade:'soldered',fixed:1})}
+var groups=F.disk.filter(function(d){return /RAID|Fusion/.test(d[4])&&/ \+ /.test(d[5]||'')}).map(function(d){return {label:d[4]+', '+size(+d[3]),members:d[5].split(' + ')}});
+var qp=F.share.filter(function(x){return /between the processors/.test(x[1])})[0],lk=qp?qp[1].replace(/ between the processors/,''):cp.length>1?'link not known':'';
+if(qp&&qp[2])lk+=', '+qp[2]+' GB/s';
+else{var q=/^(\d) QPI/.exec(lk);if(q&&/E5-26(43|[5-9]\d)L?[AW]? v[34]/.test(cp[0][2]))lk+=', up to '+Math.round(q[1]*192)/10+' GB/s each way'} /* Intel: 9.6 GT/s, 2 bytes at a time */
+return {board:M[2]||'Computer',quiet:quiet,cpuLink:lk,groups:groups,parts:parts,cpus:cp.map(function(c){
+ return {id:'c'+c[1],name:c[2],cores:+c[3]||0,ramGBs:+T[3]||null,upgrade:quiet?'replaceable':/^Apple/.test(c[2])?'soldered':desk&&/Xeon.* E5-\d{4}|Core i[3579]-\d{4,5}(K|KF|KS|F|S|T|X)?( |$)|Ryzen \d \d{4}(X|X3D|G|GE|F|XT)?( |$)/.test(c[2])?'replaceable':'unknown'}})}};
+/* wiring: the drawing, or plain boxes if it can't be made */
+var at=out.length;try{var pic=window.drawWiring(wiringData());if(/NaN|undefined/.test(pic))throw 0;w('<div class="draw"><h2>How it is wired</h2>'+pic+'</div>')}catch(e){out.length=at;
 w('<h2 class="pb">How it is wired</h2><p class="hint">Thicker lines have more lanes. Dashed boxes are free.</p><div class="cpus">');
 var kid=function(h,n,f){return '<div class="kid"><div class="wire'+(f?' f':'')+'" style="width:'+(n>=16?9:n>=8?6:n>=4?4:2)+'px"></div>'+h+'</div>'};
 var big=F.cpu.length>1?4:6;
@@ -69,6 +810,7 @@ var big=F.cpu.length>1?4:6;
  if(chip.length){var sh=F.share.filter(function(x){return /^chipset/.test(x[1])})[0];w('<div class="kid" style="max-width:none;margin-top:6px"><div class="wire" style="width:4px"></div><div class="chipset" style="width:100%"><b>Chipset: everything here shares one link'+(sh&&sh[2]?' of '+esc(sh[2])+' GB/s':'')+'</b><div class="chips"'+grid(chip.length,big==4?3:6)+'>'+chip.map(slotBox).join('')+'</div></div></div>')}
  w('</div>')});
 w('</div>');if(F.cpu.length>1){var l=F.share.filter(function(x){return /between the processors/.test(x[1])})[0];w('<div class="link">\u2194 '+esc(l?l[1]:'link between the processors')+(l&&l[2]?', '+esc(l[2])+' GB/s':'')+'</div>')}
+}
 /* lane map: only slots whose lane count was read */
 var LS=F.slot.filter(function(s){return (s[2]=='PCIe'||s[2]=='NVMe'||s[2]=='Network'||s[2]=='PCIe port')&&+s[4]>0&&s[9]!='chipset'});
 if(LS.some(function(s){return s[2]!='Network'})){w('<h2>Lane map</h2><p class="hint key"><span><i style="background:#1f5fa8"></i>lane in use</span><span><i style="background:#d3e5f7;border:1.3px solid #1f5fa8"></i>belongs to this port, but not used</span><span><i style="border:1.3px dashed #7b8594"></i>free</span>One small bar is one PCIe lane straight to the processor.</p>');

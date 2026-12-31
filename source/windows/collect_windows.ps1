@@ -212,7 +212,7 @@ function WinUpgrade {   # what can be replaced: one line per part. Only what Win
     if ($d.bus -match '^(Virtual|Storage Spaces|iSCSI|Fibre Channel|USB|14|16|9|6)$' -or $d.kind -eq 'SD card') { continue }
     if ($d.kind -eq 'eMMC') { $a = 'SSD', 'soldered', 'eMMC chip' } elseif ($d.kind -eq 'UFS') { $a = 'SSD', 'soldered', 'UFS chip' } elseif ($d.kind -eq 'SD card or eMMC') { $a = 'SSD', 'unknown', "SD card or eMMC chip; $look" }
     elseif ($d.model -match '^APPLE SSD') { $a = 'SSD', 'unknown', "Apple drive with its own connector or soldered; $look" }
-    elseif ($d.kind -eq 'NVMe SSD') { if ($slot) { $a = 'SSD', 'replaceable', "NVMe M.2 card, the BIOS names its slot $slot" } else { $a = 'SSD', 'unknown', 'NVMe, usually an M.2 card, not proven' } }
+    elseif ($d.kind -eq 'NVMe SSD') { if ($slot) { $a = 'SSD', 'replaceable', "NVMe M.2 card, the BIOS names its slot $slot" } elseif ($script:WinKind -eq 'desktop') { $a = 'SSD', 'usually', 'NVMe, on a desktop nearly always an M.2 card, not proven' } else { $a = 'SSD', 'unknown', 'NVMe, usually an M.2 card, not proven' } }
     elseif ($d.kind -eq 'SATA SSD') { $a = 'SSD', 'replaceable', 'SATA, size not readable: 2.5 inch or a small card' }
     elseif ($d.kind -eq 'SATA drive') { $a = 'SSD', 'replaceable', 'SATA drive, SSD or hard disk not readable' }
     elseif ($d.kind -eq 'hard disk (HDD)') { $a = 'hard disk', 'replaceable', 'size not readable: 2.5 or 3.5 inch' }
@@ -220,8 +220,8 @@ function WinUpgrade {   # what can be replaced: one line per part. Only what Win
     $rows += , $a }
   foreach ($l in $script:WinOut.ToArray()) { $f = $l -split "`t"; if ($f[0] -eq 'slot' -and $f[2] -eq 'Network' -and $f[6] -match 'Wi-Fi') { $h = 'on PCIe, card or soldered'; if ($f[6] -match ' on USB') { $h = 'on USB, a stick, card or soldered' }; $rows += , @('Wi-Fi card', 'unknown', "$h, not proven; $look") } }
   foreach ($part in 'RAM', 'SSD', 'hard disk', 'Wi-Fi card') { $mine = @($rows | Where-Object { $_[0] -eq $part }); if (-not $mine.Count) { continue }
-    $s = @($mine | ForEach-Object { $_[1] } | Select-Object -Unique); $state = $s[0]; if ($s.Count -gt 1) { $state = 'partly'; if ($s -contains 'unknown') { $state = 'unknown' } }
-    $many = @($mine | ForEach-Object { $_[2] } | Select-Object -Unique).Count -gt 1; $txt = @($mine | ForEach-Object { if ($many -and $_[1] -ne 'unknown') { "$($_[2]) ($($_[1]))" } else { $_[2] } } | Select-Object -Unique)   # different drives: say behind each one what is known
+    $s = @($mine | ForEach-Object { $_[1] } | Select-Object -Unique); $state = $s[0]; if ($s.Count -gt 1) { $state = 'partly'; if ($s -contains 'unknown') { $state = 'unknown' } elseif ($s -contains 'usually' -and $s -notcontains 'soldered') { $state = 'usually' } }
+    $many = @($mine | ForEach-Object { $_[2] } | Select-Object -Unique).Count -gt 1; $txt = @($mine | ForEach-Object { if ($many -and $_[1] -notin 'unknown', 'usually') { "$($_[2]) ($($_[1]))" } else { $_[2] } } | Select-Object -Unique)   # different drives: say behind each one what is known
     WinAdd 'upgrade' $part $state ($txt -join '; ') 'read from this computer' }
 }
 

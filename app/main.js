@@ -63,7 +63,6 @@ async function pdf() {
 }
 
 // ---- AI: any program on this computer that speaks the usual chat format (Ollama, LM Studio, llama.cpp) ----
-const known = [['Ollama', 'http://127.0.0.1:11434'], ['LM Studio', 'http://127.0.0.1:1234'], ['llama.cpp', 'http://127.0.0.1:8080']];
 let custom = null;   // address and key typed in by the user; the key stays in memory and is never written to a file
 function local(address) {   // questions carry the whole report, so only this computer is allowed
   const u = new URL(address);
@@ -71,12 +70,52 @@ function local(address) {   // questions carry the whole report, so only this co
   return u.origin;
 }
 const heads = s => Object.assign({ 'Content-Type': 'application/json' }, s.key ? { Authorization: 'Bearer ' + s.key } : {});
+// Every port on this computer that something is listening on, with the address to reach it at.
+async function listening() {
+  const found = [];
+  const add = (port, v6) => { if (port > 0) found.push({ port, host: v6 ? '[::1]' : '127.0.0.1' }); };
+  if (process.platform === 'linux') {
+    for (const [file, v6] of [['/proc/net/tcp', false], ['/proc/net/tcp6', true]]) {
+      let text = ''; try { text = fs.readFileSync(file, 'utf8'); } catch { continue; }
+      for (const line of text.split('\n').slice(1)) {
+        const [, local_, , state] = line.trim().split(/\s+/); if (state !== '0A') continue;
+        const [ip, port] = local_.split(':');
+        if (/^0+$/.test(ip) || (v6 ? ip === '00000000000000000000000001000000' : ip.endsWith('7F'))) add(parseInt(port, 16), v6);
+      }
+    }
+  } else if (process.platform === 'darwin') {
+    for (const l of (await run('/usr/sbin/netstat', ['-an', '-p', 'tcp'], os.tmpdir(), 5000)).split('\n')) {
+      const m = l.match(/^tcp(4|6|46)\s+\S+\s+\S+\s+(\*|127\.0\.0\.1|::1|::)\.(\d+)\s.*\bLISTEN\b/); if (m) add(+m[3], m[2].includes(':'));
+    }
+  } else {
+    const netstat = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'netstat.exe');
+    for (const l of (await run(netstat, ['-an'], os.tmpdir(), 10000)).split('\n')) {   // the word for "listening" differs by language, the empty far end doesn't
+      const m = l.match(/^\s*TCP\s+(0\.0\.0\.0|127\.0\.0\.1|\[::\]|\[::1\]):(\d+)\s+(0\.0\.0\.0:0|\[::\]:0)\s/); if (m) add(+m[2], m[1][0] === '[');
+    }
+  }
+  return found;
+}
+// Asks one address for its models. Anything that is not a model server gives an empty list.
+async function probe(s, port) {
+  try {
+    const r = await fetch(s.url + '/v1/models', { headers: heads(s), redirect: 'error', signal: AbortSignal.timeout(1500) });
+    const header = r.headers.get('server') || '', body = await r.json();
+    const name = o => /llama/i.test(header) || o === 'llamacpp' ? 'llama.cpp' : port === 11434 || o === 'library' ? 'Ollama' : port === 1234 ? 'LM Studio' : 'AI program';
+    if ((r.status === 401 || r.status === 403) && body.error) return [{ port, url: s.url, server: name(), model: '', locked: true }];
+    if (!r.ok || !Array.isArray(body.data)) return [];
+    return body.data.filter(m => m && m.id).map(m => ({ port, url: s.url, server: name(m.owned_by), model: String(m.id) }));
+  } catch { return []; }
+}
 async function models() {
-  const list = known.map(([name, url]) => ({ name, url })); if (custom) list.unshift(custom);
-  const found = await Promise.all(list.map(async s => {
-    try { const r = await fetch(s.url + '/v1/models', { headers: heads(s), redirect: 'error', signal: AbortSignal.timeout(1500) }); if (!r.ok) return [];
-      return ((await r.json()).data || []).map(m => ({ server: s.name, url: s.url, model: String(m.id) })); } catch { return []; } }));
-  return found.flat();
+  let open_ = []; try { open_ = await listening(); } catch { }
+  if (!open_.length) open_ = [11434, 1234, 8080].map(port => ({ port, host: '127.0.0.1' }));   // the list of ports could not be read: try the usual ones
+  const ports = new Map(); for (const p of open_) ports.set(p.port, (ports.get(p.port) || new Set()).add(p.host));
+  const found = await Promise.all([...ports].slice(0, 300).map(async ([port, hosts]) => {
+    for (const host of hosts) { const got = await probe({ url: new URL('http://' + host + ':' + port).origin }, port); if (got.length) return got; }
+    return []; }));
+  let list = found.flat().sort((a, b) => a.port - b.port);
+  if (custom) { const port = +(new URL(custom.url).port || (custom.url.startsWith('https') ? 443 : 80)), own = await probe(custom, port); if (own.length) list = own.concat(list.filter(x => x.port !== port)); }
+  return list;
 }
 const rules = `You answer questions about one computer. Its scan report is below.
 - Facts from the report: state them plainly.

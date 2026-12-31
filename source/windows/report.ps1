@@ -483,6 +483,7 @@ function Write-MachineReport {
     $o = 0
     for ($i = 1; $i -le $nupg; $i++) {
       if ($upy[$i] -ceq 'replaceable') { $x = '**yes**' }
+      elseif ($upy[$i] -ceq 'usually') { $x = '**usually yes**' }
       elseif ($upy[$i] -ceq 'soldered') { $x = '**no**, soldered' }
       elseif ($upy[$i] -ceq 'partly') { $x = '**partly**: one part is soldered, one can be replaced' }
       else { $x = 'not known'; $o = 1 }

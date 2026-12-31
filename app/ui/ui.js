@@ -17,7 +17,9 @@ $('up').checked = localStorage.getItem('upgrade') !== 'off';
 $('up').onchange = () => { localStorage.setItem('upgrade', $('up').checked ? 'on' : 'off'); scan(); };
 async function test(b, wait, f) { if (busy) return; if (!report) { state('Scan the computer first.'); return; } busy = true; $(b).disabled = $('send').disabled = $('scan').disabled = $('up').disabled = true; state(wait); const r = await f(); busy = false; $(b).disabled = $('send').disabled = $('scan').disabled = $('up').disabled = false; if (r.error) state('No result: ' + r.error); else { take(r.ok); state(r.ok.text); } }
 $('ram').onclick = () => test('ram', 'Testing the RAM for 2 seconds ...', api.ram);
-$('speed').onclick = () => { if (!$('model').value) { state('No model program was found.'); return; } const [url, model] = JSON.parse($('model').value); test('speed', 'Testing the model, up to 2 minutes ...', () => api.speed({ url, model })); };
+const chosen = () => $('model').value ? JSON.parse($('model').value) : null;   // [address, model, needs a key]
+function needKey(url) { $('ownform').hidden = false; $('url').value = url; $('key').focus(); state('Port ' + new URL(url).port + ' needs its key. Type it below and press "Use it".'); }
+$('speed').onclick = () => { const c = chosen(); if (!c) { say('bad', noModel); $('tab-ask').click(); state(noPort); return; } if (c[2]) { $('tab-ask').click(); needKey(c[0]); return; } test('speed', 'Testing the model, up to 2 minutes ...', () => api.speed({ url: c[0], model: c[1] })); };
 $('scan').onclick = $('scan2').onclick = scan;
 api.version().then(v => { $('ver').textContent = 'Version ' + v + ', always offline'; });
 $('pdf').onclick = async () => { $('pdf').disabled = true; state('Making the PDF ...'); const r = await api.pdf(); $('pdf').disabled = false; state(r.error ? 'No PDF: ' + r.error : r.ok ? 'Saved ' + r.ok : ''); };
@@ -44,22 +46,31 @@ function quick() {
 }
 
 // ---- AI ----
-function fill(r) {
-  const m = $('model'); m.textContent = '';
+const noPort = 'No model server is working on any port of this computer.';
+const noModel = noPort + ' Start your model and press "Look again". The buttons above work without a model.';
+function fill(r, want) {
+  const m = $('model'), before = m.value; m.textContent = '';
   if (r.error) { state(r.error); return; }
-  for (const x of r.ok) { const o = document.createElement('option'); o.value = JSON.stringify([x.url, x.model]); o.textContent = x.model.split(/[\\/]/).pop() + ' (' + x.server + ')'; m.append(o); }
-  if (!r.ok.length) { const o = document.createElement('option'); o.value = ''; o.textContent = 'none found'; m.append(o); }
+  for (const x of r.ok) { const o = document.createElement('option'); o.value = JSON.stringify([x.url, x.model, !!x.locked]); o.textContent = 'Port ' + x.port + ' · ' + (x.locked ? 'needs a key' : x.model.split(/[\\/]/).pop()) + ' (' + x.server + ')'; m.append(o); }
+  if (!r.ok.length) { const o = document.createElement('option'); o.value = ''; o.textContent = 'no port available'; m.append(o); state(noPort); return; }
+  const all = [...m.options], pick = all.find(o => want && JSON.parse(o.value)[0] === want) || all.find(o => o.value === before) || all.find(o => !JSON.parse(o.value)[2]) || all[0];
+  m.value = pick.value; if ($('state').textContent === noPort) state('');
 }
 async function look() { fill(await api.models()); }
 $('again').onclick = look; $('own').onclick = () => { $('ownform').hidden = !$('ownform').hidden; };
-$('ownform').onsubmit = async e => { e.preventDefault(); const r = await api.custom({ url: $('url').value.trim(), key: $('key').value }); $('key').value = ''; fill(r); if (!r.error) $('ownform').hidden = true; };
+$('model').onchange = () => { const c = chosen(); if (c && c[2]) needKey(c[0]); else { $('ownform').hidden = true; state(''); } };
+$('ownform').onsubmit = async e => {
+  e.preventDefault(); const url = $('url').value.trim(); let want = url; try { want = new URL(url).origin; } catch { }
+  const r = await api.custom({ url, key: $('key').value }); $('key').value = ''; fill(r, want); if (r.error) return;
+  const c = chosen(); if (!c || c[0] !== want) state('No model server answered at that address.'); else if (c[2]) state('That key was not accepted.'); else { $('ownform').hidden = true; state('Connected on port ' + new URL(want).port); }
+};
 api.onPiece(t => { if (open) { open.text += t; open.body.textContent = open.text; $('talk').scrollTop = 1e9; } });
 $('form').onsubmit = async e => {
   e.preventDefault(); if (busy) { api.stop(); return; }
   const q = $('q').value.trim(); if (!q) return;
   if (!report) { say('bad', 'Scan the computer first.'); return; }
-  if (!$('model').value) { say('bad', 'No model program was found on this computer. Start Ollama, LM Studio or llama.cpp and press "Look again". The buttons above work without one.'); return; }
-  const [url, model] = JSON.parse($('model').value); $('q').value = ''; say('me', q); history.push({ role: 'user', content: q });
+  const c = chosen(); if (!c) { say('bad', noModel); return; } if (c[2]) { needKey(c[0]); return; }
+  const [url, model] = c; $('q').value = ''; say('me', q); history.push({ role: 'user', content: q });
   const d = say('', '', 'Answer by ' + model.split(/[\\/]/).pop()), body = document.createElement('div'); body.textContent = 'Thinking ...'; d.append(body); open = { text: '', body }; busy = true; $('send').textContent = 'Stop';
   const r = await api.ask({ url, model, history }); const text = r.ok || open.text; open = null; busy = false; $('send').textContent = 'Ask';
   if (r.error || !text) { d.classList.add('bad'); body.textContent = r.error || 'No answer.'; history.pop(); return; }

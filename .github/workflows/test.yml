@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, macos-15-intel]
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-26.04, ubuntu-24.04-arm, macos-14, macos-15, macos-26, macos-15-intel, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -26,7 +26,8 @@ jobs:
           grep -q '## In short' machine-profile.md
       - name: PDF
         run: |
-          bash machine-profile.sh --pdf
+          bash machine-profile.sh --pdf | tee said.txt
+          if grep -q 'No browser' said.txt; then test -s machine-profile.html; exit; fi   # some images have none
           test "$(head -c 4 machine-profile.pdf)" = '%PDF'
       - uses: actions/upload-artifact@v7
         if: always()
@@ -38,7 +39,11 @@ jobs:
             machine-profile.pdf
 
   windows:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -55,8 +60,60 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: windows
+          name: ${{ matrix.os }}
           path: |
             machine-profile.md
             machine-profile.html
             machine-profile.pdf
+
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, windows-11-arm, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      BLUEPRINT_TEST: ${{ github.workspace }}/pictures-from-test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install
+        run: |
+          mkdir -p app/engine "$BLUEPRINT_TEST"
+          cp machine-profile.sh machine-profile.ps1 app/engine/
+          cd app && npm ci
+      - name: Click through the app
+        run: |
+          cd app
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npx electron . --no-sandbox; else npx electron .; fi
+      - name: Check the result
+        run: |
+          cat "$BLUEPRINT_TEST/log.txt"
+          grep -q '^pdf bytes: ' "$BLUEPRINT_TEST/log.txt"
+          grep -q '^drawing: yes' "$BLUEPRINT_TEST/log.txt"
+          ! grep -q '^ERROR' "$BLUEPRINT_TEST/log.txt"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: app-${{ matrix.os }}
+          path: pictures-from-test/
+
+  other-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:stable', 'fedora:latest', 'archlinux:latest']
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Report
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w ${{ matrix.image }} bash machine-profile.sh
+          grep -q '## In short' machine-profile.md
