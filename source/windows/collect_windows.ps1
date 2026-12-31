@@ -427,6 +427,7 @@ function Get-MachineFacts {
   WinStep 'Free space and place of the drives' { WinDisks $script:WinDrives $script:WinPci }
   WinStep 'What can be replaced' { WinUpgrade }
   WinStep 'Software' { WinSoftware $script:WinArm }
+  if (Test-Path -LiteralPath 'function:WinMore') { WinMore }
   if ($script:WinVm) { WinAdd 'note' 'limit' 'This is a virtual machine, so the real wiring is hidden.' }
   if ($script:WinLate) { WinAdd 'unknown' 'Wiring of some devices: Windows answered too slowly' 'Run the script again' }
   if ($script:WinNoNode) { WinAdd 'unknown' 'Which processor some cards and drives belong to: the BIOS does not tell Windows' 'Look in the manual of the board' }

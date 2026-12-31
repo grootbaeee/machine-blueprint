@@ -166,6 +166,7 @@ function Write-MachineReport {
   $cn = @{}; $cc = @{}; $ct = @{}; $cg = @{}; $cl = @{}; $cf = @{}; $cd = @{}
   $rl = @{}; $rg = @{}; $ry = @{}; $rs = @{}; $rc = @{}; $rx = @{}; $rz = @{}
   $gi = @{}; $gn = @{}; $gm = @{}; $gb = @{}; $gc = @{}; $gs = @{}; $gl = @{}; $gx = @{}; $gg = @{}; $ga = @{}; $gu = @{}; $gz = @{}
+  $mog = @{}; $mow = @{}; $mot = @{}; $nmo = 0; $nmd = 0
   $sl = @{}; $sk = @{}; $sc = @{}; $sw_ = @{}; $sg = @{}; $sd = @{}; $sn = @{}; $sgn = @{}; $sv = @{}; $sa = @{}
   $dl = @{}; $dn = @{}; $dg = @{}; $dk = @{}; $ds = @{}; $df_ = @{}; $dr = @{}; $dx = @{}
   $hl = @{}; $hg = @{}; $hw = @{}; $wn = @{}; $wv = @{}; $tk = @{}; $tt = @{}; $uw = @{}; $uh = @{}
@@ -208,6 +209,7 @@ function Write-MachineReport {
       }
       'disk' { $nd++; $dl[$nd] = $v[2]; $dn[$nd] = $v[3]; $dg[$nd] = $v[4]; $dk[$nd] = $v[5]; $ds[$nd] = $v[6]; $df_[$nd] = $v[7]; $dr[$nd] = $v[8]; $dx[$nd] = $v[9] }
       'share' { $nh++; $hl[$nh] = $v[2]; $hg[$nh] = $v[3]; $hw[$nh] = $v[4] }
+      'more' { $nmo++; $mog[$nmo] = $v[2]; $mow[$nmo] = $v[3]; $mot[$nmo] = $v[4]; if ($v[2] -ceq 'dev') { $nmd++ } }
       'sw' { $nw++; $wn[$nw] = $v[2]; $wv[$nw] = $v[3] }
       'note' {
         $nt++; $tk[$nt] = $v[2]; $tt[$nt] = $v[3]
@@ -738,6 +740,8 @@ function Write-MachineReport {
     for ($i = 1; $i -le $nt; $i++) { if ($tk[$i] -ceq 'limit') { RepLi $tt[$i] } }
   }
   $dot = 0
+  if ($nmd) { RepH 'Screen, battery and other parts'; for ($i = 1; $i -le $nmo; $i++) { if ($mog[$i] -ceq 'dev') { RepLi "$($mow[$i]): $($mot[$i])" } } }
+  if ($nmo -gt $nmd) { RepH 'System and graphics support'; for ($i = 1; $i -le $nmo; $i++) { if ($mog[$i] -cne 'dev') { RepLi "$($mow[$i]): $($mot[$i])" } } }
   RepH 'Software'
   $x = ''
   for ($i = 1; $i -le $nw; $i++) { if ($wv[$i] -ceq 'not installed') { $x = RepJoin $x $wn[$i] } else { RepLi "$($wn[$i]): $($wv[$i])" } }

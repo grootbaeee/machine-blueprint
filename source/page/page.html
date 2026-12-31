@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Computer blueprint</title>
 <style>
-@page{size:A4;margin:13mm 14mm}
+@page{size:A4 landscape;margin:10mm 14mm}
 *{box-sizing:border-box}
 body{font:13px/1.45 "Segoe UI","Helvetica Neue",Helvetica,"Noto Sans",Arial,sans-serif;color:#18202c;max-width:900px;margin:24px auto;padding:0 18px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 h1{font-size:25px;line-height:1.2;margin:0 0 4px}h2{font-size:17px;margin:24px 0 8px;break-after:avoid}
@@ -24,7 +24,8 @@ ul{margin:4px 0;padding-left:18px}li{margin:2px 0}code{font:11px Consolas,Menlo,
 .warn{background:#fff7e0;border:1px solid #e0a92e;border-radius:5px;padding:6px 10px;margin:10px 0 0;color:#6b4700;font-weight:600}.pb{break-before:page}.foot{margin-top:22px;color:#566070;font-size:11.5px}
 @page wide{size:A4 landscape;margin:7mm}
 .draw{width:min(1240px,100vw - 36px);margin-left:50%;transform:translateX(-50%)}.draw svg{display:block;width:100%;height:auto;border:1px solid #d5dae2;border-radius:8px}
-@media print{.draw{page:wide;break-before:page;break-after:page;width:auto;margin:0;transform:none}.draw h2{display:none}.draw svg{border:0;max-height:195mm}body{margin:0;padding:0;max-width:none}}
+.paper .two{columns:2;column-gap:28px}.paper li{break-inside:avoid}.paper h2{margin-top:16px}.paper table{break-inside:avoid}.paper .rest{columns:2;column-gap:32px}.paper .rest .two{columns:auto}.paper .rest>h2:first-child{margin-top:0}.paper .rest .span{column-span:all}.paper .rest p{orphans:3;widows:3}.paper .rest td{overflow-wrap:break-word}
+@media print{.draw{page:wide;break-before:page;break-after:page;width:auto;margin:0;transform:none}.draw h2{display:none}.draw svg{border:0;max-height:195mm}.two{columns:2;column-gap:28px}li{break-inside:avoid}h2{margin-top:16px}table{break-inside:avoid}.rest{columns:2;column-gap:32px}.rest .two{columns:auto}.rest>h2:first-child{margin-top:0}.rest .span{column-span:all}.rest p{orphans:3;widows:3}.rest td{overflow-wrap:break-word}.p1{zoom:var(--fit,1)}.rest{zoom:var(--fit2,1)}body{margin:0;padding:0;max-width:none}}
 </style></head><body><main id="m"></main>
 <script type="text/plain" id="facts">@@FACTS@@</script>
 <script type="text/plain" id="report">@@REPORT@@</script>
@@ -752,7 +753,7 @@ row('RAM',F.ram.map(ramBox),F.ram.some(function(r){return r[7]=='soldered'})?'so
  row(k,sataShort(a).map(slotBox),(k=='USB'||k=='Network'||q)?'':uf(a,function(s){return !s[6]}))});
 row('Graphics inside the processor',gpuIn.map(function(g){return '<div class="box"><b>GPU '+esc(g[1])+'</b>'+esc(g[2])+'<small>'+(g[12]=='yes'?'uses the RAM':esc(g[3]?g[3]+' GB':''))+'</small></div>'}));
 var inl=function(s){return esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')};
-var sh0=get('report').split('\n## In short\n')[1];if(sh0)w('<h2>In short</h2><ul>'+sh0.split('\n## ')[0].split('\n').filter(function(x){return /^- /.test(x)}).map(function(x){return '<li>'+inl(x.slice(2))+'</li>'}).join('')+'</ul>');
+var sh0=get('report').split('\n## In short\n')[1];if(sh0)w('<h2>In short</h2><ul class="two">'+sh0.split('\n## ')[0].split('\n').filter(function(x){return /^- /.test(x)}).map(function(x){return '<li>'+inl(x.slice(2))+'</li>'}).join('')+'</ul>');
 /* from the scan to the drawing; what the scan doesn't know stays unknown */
 var wiringData=function(){
 var U={},rate=[0,.25,.5,.985,1.969,3.938,7.56],parts=[],cp=F.cpu.length?F.cpu:[['cpu','1','Processor']],mac=/^Apple/.test(M[2]||''),desk=M[1]=='desktop'&&!mac,fixed=M[1]=='laptop'||mac&&!/Mac Pro/.test(M[2]);
@@ -799,7 +800,7 @@ else{var q=/^(\d) QPI/.exec(lk);if(q&&/E5-26(43|[5-9]\d)L?[AW]? v[34]/.test(cp[0
 return {board:M[2]||'Computer',quiet:quiet,cpuLink:lk,groups:groups,parts:parts,cpus:cp.map(function(c){
  return {id:'c'+c[1],name:c[2],cores:+c[3]||0,ramGBs:+T[3]||null,upgrade:quiet?'replaceable':/^Apple/.test(c[2])?'soldered':desk&&/Xeon.* E5-\d{4}|Core i[3579]-\d{4,5}(K|KF|KS|F|S|T|X)?( |$)|Ryzen \d \d{4}(X|X3D|G|GE|F|XT)?( |$)/.test(c[2])?'replaceable':'unknown'}})}};
 /* wiring: the drawing, or plain boxes if it can't be made */
-var at=out.length;try{var pic=window.drawWiring(wiringData());if(/NaN|undefined/.test(pic))throw 0;w('<div class="draw"><h2>How it is wired</h2>'+pic+'</div>')}catch(e){out.length=at;
+out.unshift('<div class="p1">');w('</div>');var at=out.length;try{var pic=window.drawWiring(wiringData());if(/NaN|undefined/.test(pic))throw 0;w('<div class="draw"><h2>How it is wired</h2>'+pic+'</div>')}catch(e){out.length=at;
 w('<h2 class="pb">How it is wired</h2><p class="hint">Thicker lines have more lanes. Dashed boxes are free.</p><div class="cpus">');
 var kid=function(h,n,f){return '<div class="kid"><div class="wire'+(f?' f':'')+'" style="width:'+(n>=16?9:n>=8?6:n>=4?4:2)+'px"></div>'+h+'</div>'};
 var big=F.cpu.length>1?4:6;
@@ -813,6 +814,7 @@ var big=F.cpu.length>1?4:6;
  w('</div>')});
 w('</div>');if(F.cpu.length>1){var l=F.share.filter(function(x){return /between the processors/.test(x[1])})[0];w('<div class="link">\u2194 '+esc(l?l[1]:'link between the processors')+(l&&l[2]?', '+esc(l[2])+' GB/s':'')+'</div>')}
 }
+w('<div class="rest">');
 /* lane map: only slots whose lane count was read */
 var LS=F.slot.filter(function(s){return (s[2]=='PCIe'||s[2]=='NVMe'||s[2]=='Network'||s[2]=='PCIe port')&&+s[4]>0&&s[9]!='chipset'});
 if(LS.some(function(s){return s[2]!='Network'})){w('<h2>Lane map</h2><p class="hint key"><span><i style="background:#1f5fa8"></i>lane in use</span><span><i style="background:#d3e5f7;border:1.3px solid #1f5fa8"></i>belongs to this port, but not used</span><span><i style="border:1.3px dashed #7b8594"></i>free</span>One small bar is one PCIe lane straight to the processor.</p>');
@@ -822,20 +824,28 @@ if(LS.some(function(s){return s[2]!='Network'})){w('<h2>Lane map</h2><p class="h
   w('<div class="lm"><b>CPU'+esc(c[1])+'<small>'+u+(u==1?' lane':' lanes')+' in use</small></b><div class="lanes">'+h+'</div></div>')});
  w('<p class="hint">Read from the computer. A port without a card may have no slot on the board, or lead to the chipset. Slots behind one switch chip share its lanes.</p>')}
 /* the rest comes from the text report */
-var skip={'In short':1,'Slots and ports: used and free':1,'How it is wired':1},on=false,li=false,tb=false,pre=false,ai='';
+var skip={'In short':1,'Slots and ports: used and free':1,'How it is wired':1},on=false,h2='',li=false,tb=false,pre=false,ai='';
 var close=function(){if(li){w('</ul>');li=false}if(tb){w('</table>');tb=false}};
 get('report').split('\n').forEach(function(s){
  if(/^\*\*For the AI reading this/.test(s))ai=s;
  if(/^```/.test(s)){pre=!pre;if(on)w(pre?'<pre>':'</pre>');return}
  if(pre){if(on)w(esc(s));return}
- if(/^## /.test(s)){close();var h=s.slice(3);on=!skip[h];if(on)w('<h2>'+esc(h)+'</h2>');return}
+ if(/^## /.test(s)){close();var h=s.slice(3);on=!skip[h];h2=h;if(on)w('<h2>'+esc(h)+'</h2>');return}
  if(!on)return;
  if(/^\|/.test(s)){if(/^\|[-| ]+\|$/.test(s))return;var c=s.replace(/^\|/,'').replace(/\|\s*$/,'').split('|').map(function(x){return x.trim()}),t=tb?'td':'th';if(!tb){close();w('<table>');tb=true}w('<tr>'+c.map(function(x){return '<'+t+'>'+inl(x)+'</'+t+'>'}).join('')+'</tr>');return}
- if(/^- /.test(s)){if(!li){close();w('<ul>');li=true}w('<li>'+inl(s.slice(2))+'</li>');return}
+ if(/^- /.test(s)){if(!li){close();w(h2=='Software'?'<ul class="two">':'<ul>');li=true}w('<li>'+inl(s.slice(2))+'</li>');return}
  close();if(s.trim())w('<p>'+inl(s)+'</p>')});
 close();w('<p class="foot">'+inl(ai)+'</p><p class="foot">Machine Blueprint @@VERSION@@. It never goes online and never updates itself. This report can be wrong: check the maker\'s manual before you buy parts.</p>');
-document.getElementById('m').innerHTML=out.join('');
+w('</div>');document.getElementById('m').innerHTML=out.join('');
 /* leave out table columns that hold nothing, like CUDA on a Mac */
 [].forEach.call(document.querySelectorAll('table'),function(t){var R=[].slice.call(t.rows);if(R.length<2)return;for(var c=R[0].cells.length-1;c>0;c--)if(R[0].cells[c].textContent&&R.slice(1).every(function(x){return !x.cells[c]||!x.cells[c].textContent.trim()}))R.forEach(function(x){if(x.cells[c])x.deleteCell(c)})});
+/* paper: wide tables go over both columns, then page 1 and the text pages get the size that fills whole pages best */
+(function(){var m=document.getElementById('m'),r=m.querySelector('.rest'),p=m.querySelector('.p1'),W=1016,H=712;if(!r)return;
+[].forEach.call(r.querySelectorAll('table'),function(t){if(t.rows[0].cells.length<6)return;var d=document.createElement('div'),h=t.previousElementSibling;d.className='span';t.parentNode.insertBefore(d,t);if(h&&h.tagName=='H2')d.appendChild(h);d.appendChild(t)});
+function tall(e,z){e.style.width=W/z+'px';var h=e.offsetHeight*z;e.style.width='';return h}
+m.classList.add('paper');var z,b=0,best=9;
+if(p){for(z=1.12;z>.7;z-=.02)if(tall(p,z)<=H){p.style.setProperty('--fit',z.toFixed(2));break}}
+for(z=1.1;z>.85;z-=.02){var n=tall(r,z)/H*1.09,e=Math.ceil(n)-n+Math.abs(z-1)*.6+Math.ceil(n)*.3;if(e<best){best=e;b=z}}
+r.style.setProperty('--fit2',b.toFixed(2));m.classList.remove('paper')})();
 document.title='Blueprint: '+(M[2]||'computer')})();
 </script></body></html>

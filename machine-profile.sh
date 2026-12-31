@@ -1,5 +1,5 @@
 #!/bin/bash
-# machine-profile.sh, version 0.1.0
+# machine-profile.sh, version 0.1.1-draft
 # Tells an AI (or you) everything about this computer: what is wired to what, which slots are used or free,
 # the hardware, the system, the software, and which local AI models it can run.
 #
@@ -2071,6 +2071,138 @@ health_mac() {
   x=$(mac_run 4 sysctl -n vm.swapusage 2>/dev/null | sed -n 's/.*used = \([0-9.]*\)M.*/\1/p'); [ -n "$x" ] && hl "Swap in use" "$(awk -v x="$x" 'BEGIN{printf "%.1f GB",x/1024}')" ok
 }
 
+# ===================== SCREEN, BATTERY, WIRELESS, SOUND, SECURITY AND MORE PROGRAMS =====================
+# more <TAB> dev|sys|gfx <TAB> what <TAB> value. Only what any user may read. No serial numbers, addresses, network names or names of people.
+mo() { [ -n "$3" ] && printf 'more\t%s\t%s\t%s\n' "$1" "$2" "$3"; return 0; }
+mo_join() { awk 'NF && !s[$0]++{r=r (r==""?"":", ") $0} END{print r}'; }   # lines to one line, every name once
+mo_safe() { awk '{ if($0 ~ /(\047|\342\200\231)[sS]( |$)|iPhone|iPad|AirPods|Galaxy|Pixel/) print "a phone or wireless headset"; else print }'; }   # such names often hold the name of a person
+mo_days() { awk -v s="$1" 'BEGIN{ if(s=="") exit; d=int(s/86400); print d<1?"today":d==1?"1 day ago":d " days ago" }'; }
+mo_v() { hl_t 4 "$@" 2>&1 </dev/null | head -8 | grep -oE '[0-9]+(\.[0-9]+)+' | head -1; }
+mo_find() { # full path of a program; on a Mac never the stand-ins in /usr/bin that open an install window
+  local d IFS=:
+  for d in $PATH "$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.bun/bin" /opt/homebrew/bin /usr/local/bin; do
+    [ -n "$MO_MAC" ] && [ "$d" = /usr/bin ] && continue
+    [ -f "$d/$1" ] && [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return; }; done; }
+mo_sw() { # title, then Name:program ... : one line with all that are there, asked at the same time
+  local t="$1" p i=0 r; shift
+  r=$( { [ -n "$MO_EXTRA" ] && printf '%s\n' "$MO_EXTRA" | awk '{print "0\t" $0}'
+    for p in "$@"; do i=$((i+1)); ( f=$(mo_find "${p#*:}"); [ -n "$f" ] || exit 0
+      case ${p#*:} in (go) v=$(mo_v "$f" version);; (ffmpeg|java) v=$(mo_v "$f" -version);; (dotnet) v=$(mo_v "$f" --version); [ -n "$v" ] || exit 0;; (*) v=$(mo_v "$f" --version);; esac
+      printf '%s\t%s\n' "$i" "${p%%:*}${v:+ $v}" ) & done; wait; } 2>/dev/null | sort -n | cut -f2- | awk '{k=$0; sub(/ [0-9].*/,"",k)} !s[k]++' | mo_join)
+  printf 'sw\t%s\t%s\n' "$t" "${r:-not installed}"; }
+mo_programs() { # MO_B and MO_E: browsers and editors that were found as apps
+  local dev="Java:java .NET:dotnet FFmpeg:ffmpeg Conda:conda GitHub_CLI:gh pnpm:pnpm Bun:bun"; [ -n "$MO_MAC" ] && dev="$dev Rust:rustc Go:go uv:uv"
+  if [ -n "$MO_MAC" ]; then printf 'sw\tBrowsers\t%s\n' "${MO_B:-not installed}"; else MO_EXTRA=$MO_B mo_sw "Browsers" Firefox:firefox Chrome:google-chrome Chrome:google-chrome-stable Chromium:chromium Chromium:chromium-browser Brave:brave-browser Edge:microsoft-edge Edge:microsoft-edge-stable Vivaldi:vivaldi Opera:opera; fi
+  MO_EXTRA=$MO_E mo_sw "Code editors" "VS Code:code" VSCodium:codium Cursor:cursor Windsurf:windsurf Zed:zed Zed:zeditor Neovim:nvim Emacs:emacs
+  MO_EXTRA="" mo_sw "AI coding tools" "Codex CLI:codex" "Gemini CLI:gemini" OpenCode:opencode Aider:aider "Copilot CLI:copilot"
+  # shellcheck disable=SC2086
+  MO_EXTRA="" mo_sw "More developer tools" $dev | sed 's/GitHub_CLI/GitHub CLI/'; }
+
+# ---- Linux ----
+mo_edid() { # model|inches|HDR from the data every screen sends about itself (the serial number in it is not read)
+  od -An -v -tu1 "$1" 2>/dev/null | awk '{for(i=1;i<=NF;i++) b[n++]=$i} END{ if(n<128) exit
+    for(i=54;i<=108;i+=18) if(!b[i] && !b[i+1] && b[i+3]==252){ m=""; for(j=i+5;j<i+18;j++){ if(b[j]==10) break; if(b[j]>31 && b[j]<127) m=m sprintf("%c",b[j]) } }
+    w=b[21]; h=b[22]; if(w>18 && h>9 && !(w==160 && (h==90||h==100))) z=int(sqrt(w*w+h*h)/2.54+0.5)
+    v=(b[66]+int(b[68]/16)*256)/10; if(z && b[54]+b[55]>0 && v>18 && (v>w*1.1 || v<w*0.9)) z=""   # two different sizes: one is wrong
+    for(e=128;e+127<n;e+=128) if(b[e]==2) for(i=e+4;i<e+b[e+2];i+=l+1){ l=b[i]%32; if(int(b[i]/32)==7 && b[i+1]==6) hdr=(int(b[i+2]/4)%2)?1:0 }
+    gsub(/^ +| +$/,"",m); print m "|" z "|" hdr+0 }'; }
+mo_modes() { # connector|width|height|Hz now|best Hz at this size|HDR on, off or none. Asks the desktop, because only it knows the current mode
+  local x=""
+  command -v kscreen-doctor >/dev/null 2>&1 && x=$(hl_t 5 kscreen-doctor -o 2>/dev/null | sed "s/$(printf '\033')\[[0-9;]*m//g" | awk '
+    function out(){ if(c!="" && cw) print c "|" cw "|" ch "|" cr "|" mr "|" hd; c=cw="" }
+    /^Output:/{ out(); c=$3; hd=""; mr=0 }
+    /Modes:/{ k=split($0,a," "); for(i=1;i<=k;i++) if(a[i] ~ /^[0-9]+:[0-9]+x[0-9]+@/){ s=a[i]; sub(/^[0-9]+:/,"",s); split(s,q,/[x@]/); r=q[3]; cur=(r ~ /\*/); gsub(/[*!]/,"",r); N++; W[N]=q[1]; H[N]=q[2]; F[N]=r+0; if(cur){ cw=q[1]; ch=q[2]; cr=r+0 } } for(i=1;i<=N;i++) if(W[i]==cw && H[i]==ch && F[i]>mr) mr=F[i]; N=0 }
+    /HDR:/{ hd=$NF=="enabled"?"on":$NF=="disabled"?"off":$NF=="incapable"?"none":"" } END{ out() }')
+  if [ -z "$x" ] && command -v gdbus >/dev/null 2>&1; then x=$(hl_t 5 gdbus call --session --dest org.gnome.Mutter.DisplayConfig --object-path /org/gnome/Mutter/DisplayConfig --method org.gnome.Mutter.DisplayConfig.GetCurrentState 2>/dev/null |
+    grep -oE "\(\('[^']*', '|\('[^']*', [0-9]+, [0-9]+, [0-9.]+, [0-9.]+, \[[^]]*\], \{[^}]*\}" | awk -F, '
+    function out(){ if(c!="" && cw){ for(i=1;i<=N;i++) if(W[i]==cw && H[i]==ch && F[i]>mr) mr=F[i]; print c "|" cw "|" ch "|" cr "|" mr "|" } cw=N=mr=0 }
+    /^\(\(/{ out(); c=$1; gsub(/[(\047]/,"",c); next } { N++; W[N]=$2+0; H[N]=$3+0; F[N]=$4+0; if($0 ~ /is-current[^,}]*true/){ cw=$2+0; ch=$3+0; cr=$4+0 } } END{ out() }'); fi
+  if [ -z "$x" ] && command -v wlr-randr >/dev/null 2>&1; then x=$(hl_t 5 wlr-randr 2>/dev/null | awk '
+    function out(){ if(c!="" && cw){ for(i=1;i<=N;i++) if(W[i]==cw && H[i]==ch && F[i]>mr) mr=F[i]; print c "|" cw "|" ch "|" cr "|" mr "|" } cw=N=mr=0 }
+    /^[^ ]/{ out(); c=$1 } / px, /{ split($1,q,"x"); N++; W[N]=q[1]; H[N]=q[2]; F[N]=$3+0; if(/current/){ cw=q[1]; ch=q[2]; cr=$3+0 } } END{ out() }'); fi
+  if [ -z "$x" ] && [ "$XDG_SESSION_TYPE" = x11 ] && command -v xrandr >/dev/null 2>&1; then x=$(hl_t 5 xrandr 2>/dev/null | awk '
+    function out(){ if(c!="" && cw) print c "|" cw "|" ch "|" cr "|" mr "|"; cw=0 }
+    /^[^ ]/{ out(); c=$2=="connected"?$1:""; next } /\*/{ split($1,q,/[xi]/); cw=q[1]; ch=q[2]; mr=0; for(i=2;i<=NF;i++){ r=$i+0; if($i ~ /\*/) cr=r; if(r>mr) mr=r } } END{ out() }'); fi
+  printf '%s\n' "$x"; }
+mo_screen_text() { awk -F'|' '{ t=$1; if($2) t=t (t==""?"":", ") $2 " inch"; if($3) t=t (t==""?"":", ") $3 " x " $4; else if($8) t=t (t==""?"":", ") "best size " $8 ", the current one is not known"
+  if($5) t=t ", " int($5+0.5) " Hz"; if($6>$5+1) t=t " (this screen can do " int($6+0.5) " Hz at this resolution)"
+  if($7=="on") t=t ", HDR supported, on"; else if($7=="off") t=t ", HDR supported, off"; else if($7=="none") t=t ", no HDR"; else if($7=="yes") t=t ", HDR supported"; print t }'; }
+more_linux() {
+  local R=${PROFILE_ROOT:-} f d c n=0 e m x y a b t modes MO_MAC="" MO_B="" MO_E="" vm=""
+  [ -r "$R/proc/cpuinfo" ] && grep -q '^flags.* hypervisor' "$R/proc/cpuinfo" && vm=1; grep -qi microsoft "$R/proc/version" 2>/dev/null && vm=1
+  # screens
+  modes=$(mo_modes)
+  for d in "$R"/sys/class/drm/card*-*; do [ -r "$d/status" ] || continue; rdv x "$d/status"; [ "$x" = connected ] || continue
+    c=${d##*/card}; c=${c#*-}; n=$((n+1)); e=$(mo_edid "$d/edid"); [ -n "$e" ] || e="||0"
+    a=${e%%|*}; case $c in eDP*|LVDS*|DSI*) a="built-in screen";; esac; y=${e#*|}; b=${y#*|}; y=${y%%|*}
+    m=$(printf '%s\n' "$modes" | awk -F'|' -v c="$c" '$1==c{print; exit}'); rdv x "$d/modes"
+    if [ -n "$m" ]; then m=${m#*|}; t=${m##*|}; m=${m%|*}; else m="|||"; t=""; fi
+    if [ "$b" != 1 ]; then [ "$t" = on ] || t=""; [ "$e" = "||0" ] || [ -n "$t" ] || t=none; elif [ -z "$t" ]; then t=yes; fi
+    mo dev "Screen $n" "$(printf '%s|%s|%s|%s|%s\n' "$a" "$y" "$m" "$t" "$(printf '%s' "$x" | sed 's/x/ x /')" | mo_screen_text)"; done
+  # battery of the computer itself, not of a mouse or keyboard
+  n=0; for d in "$R"/sys/class/power_supply/*; do rdv x "$d/type"; [ "$x" = Battery ] || continue; rdv x "$d/scope"; [ "$x" = Device ] && continue
+    rdv a "$d/energy_full"; rdv b "$d/energy_full_design"; [ -n "$a" ] || { rdv a "$d/charge_full"; rdv b "$d/charge_full_design"; }; rdv c "$d/cycle_count"; n=$((n+1)); x="Battery"; [ $n -gt 1 ] && x="Battery $n"
+    mo dev "$x" "$(awk -v a="$a" -v b="$b" -v c="$c" 'BEGIN{ if(a>0 && b>0){ p=int(a*100/b+0.5); t=(p>100?100:p) "% of its original capacity" } if(c>0) t=t (t==""?"":", ") c " charge cycles"; print t }')"; done
+  # wireless
+  x=""; for f in "$R"/sys/class/ieee80211/phy*; do [ -e "$f" ] && x=1; done
+  if [ -n "$x" ]; then f=$(command -v iw || ls /usr/sbin/iw /sbin/iw 2>/dev/null | head -1); y=""; [ -n "$f" ] && y=$(hl_t 4 "$f" phy 2>/dev/null | awk '/EHT Iftypes/{be=1} /HE Iftypes/{ax=1} /Band 4:/{six=1} /VHT Capabilities/{ac=1} /HT20|HT TX.RX MCS/{n=1}
+      END{ print be?"Wi-Fi 7 (802.11be)":ax?(six?"Wi-Fi 6E (802.11ax)":"Wi-Fi 6 (802.11ax)"):ac?"Wi-Fi 5 (802.11ac)":n?"Wi-Fi 4 (802.11n)":"" }'); mo dev "Wi-Fi" "${y:-yes, version not known}"; fi
+  x=""; for f in "$R"/sys/class/bluetooth/hci*; do [ -e "$f" ] && x=1; done
+  if [ -n "$x" ]; then y=""; command -v bluetoothctl >/dev/null 2>&1 && y=$(hl_t 3 bluetoothctl show 2>/dev/null </dev/null | sed -n 's/^[[:space:]]*Version: 0x\([0-9a-fA-F]*\).*/\1/p' | head -1)
+    y=$(case $y in (06) echo 4.0;; (07) echo 4.1;; (08) echo 4.2;; (09) echo 5.0;; (0a|0A) echo 5.1;; (0b|0B) echo 5.2;; (0c|0C) echo 5.3;; (0d|0D) echo 5.4;; (0e|0E) echo 6.0;; esac); mo dev "Bluetooth" "${y:-yes, version not known}"; fi
+  # camera and sound
+  mo dev "Camera" "$(for d in "$R"/sys/class/video4linux/video*; do rdv x "$d/name"; [ -n "$x" ] || continue; case $(readlink -f "$d/device/subsystem" 2>/dev/null)$x in (*usb*|*[Cc]am*) printf '%s\n' "${x%%:*}";; esac; done | mo_safe | mo_join)"
+  for a in "playback:Sound output" "capture:Microphone input"; do
+    mo dev "${a#*:}" "$( { sed -n 's/^ *\([0-9]*\) \[[^]]*\]: [^ ]* - \(.*\)/C|\1|\2/p' "$R/proc/asound/cards" 2>/dev/null; sed -n "/${a%%:*}/s/^\([0-9]*\)-[0-9]*: \([^:]*\) : .*/P|\1|\2/p" "$R/proc/asound/pcm" 2>/dev/null; } | awk -F'|' '$1=="C"{c[$2+0]=$3} $1=="P"{ x=$3; if(x ~ /HDMI|DisplayPort/) x="HDMI or DisplayPort"; else if(x ~ /DMIC/) x="built-in microphone"; else if(x ~ / (Alt )?(Analog|Digital)/) sub(/ (Alt )?(Analog|Digital).*/,"",x); else if(c[$2+0]!="") x=c[$2+0]; print x }' | mo_safe | mo_join)"; done
+  # restart, Secure Boot, TPM
+  rdv x "$R/proc/uptime"; [ -e "$R/.dockerenv" ] || [ -e "$R/run/.containerenv" ] || mo sys "Last restart" "$(mo_days "${x%% *}")"
+  if [ -z "$vm" ]; then
+    if [ -d "$R/sys/firmware/efi" ]; then for f in "$R"/sys/firmware/efi/efivars/SecureBoot-8be4df61*; do [ -r "$f" ] && { x=$(od -An -v -tu1 "$f" 2>/dev/null | awk '{x=$NF} END{print x}'); case $x in 1) mo sys "Secure Boot" on;; 0) mo sys "Secure Boot" off;; esac; }; done
+    elif [ -d "$R/sys/class/dmi/id" ]; then mo sys "Secure Boot" "off (started in the old BIOS mode)"; fi
+    x=""; for f in "$R"/sys/class/tpm/tpm[0-9]; do [ -e "$f" ] && { rdv x "$f/tpm_version_major"; case $x in 2) x=2.0;; 1) x=1.2;; *) x="yes, version not known";; esac; }; done
+    if [ -n "$x" ]; then mo sys TPM "$x"; elif [ -d "$R/sys/class/dmi/id" ]; then mo sys TPM "not found or switched off"; fi; fi
+  # graphics support
+  x=""; for f in "$R"/usr/lib/*/libvulkan.so.1.* "$R"/usr/lib64/libvulkan.so.1.* "$R"/usr/lib/libvulkan.so.1.*; do [ -e "$f" ] && { x=${f##*libvulkan.so.}; break; }; done
+  if [ -n "$x" ] && command -v vulkaninfo >/dev/null 2>&1; then y=$(hl_t 6 vulkaninfo --summary 2>/dev/null | sed -n 's/^.*deviceName *= *//p'); [ -n "$y" ] && ! printf '%s\n' "$y" | grep -qv llvmpipe && x="$x, but no graphics card answers right now"; fi
+  mo gfx Vulkan "${x:-not installed}"
+  command -v glxinfo >/dev/null 2>&1 && { y=$(hl_t 6 glxinfo -B 2>/dev/null); x=$(printf '%s\n' "$y" | sed -n 's/.*Max core profile version: \([0-9.]*\).*/\1/p; s/^OpenGL core profile version string: \([0-9.]*\).*/\1/p' | head -1); [ -n "$x" ] && printf '%s\n' "$y" | grep -q 'renderer string: llvmpipe' && x="$x, done by the processor, not by a graphics card"; mo gfx OpenGL "$x"; }
+  # programs; Flatpak apps are asked once
+  command -v flatpak >/dev/null 2>&1 && { x=$(hl_t 5 flatpak list --app --columns=application,version 2>/dev/null)
+    MO_B=$(printf '%s\n' "$x" | awk -F'\t' '{n=""} $1=="org.mozilla.firefox"{n="Firefox"} $1=="com.google.Chrome"{n="Chrome"} $1=="org.chromium.Chromium"{n="Chromium"} $1=="com.brave.Browser"{n="Brave"} $1=="com.microsoft.Edge"{n="Edge"} n!=""{print n ($2!=""?" " $2:"")}')
+    MO_E=$(printf '%s\n' "$x" | awk -F'\t' '{n=""} $1=="com.visualstudio.code"{n="VS Code"} $1=="com.vscodium.codium"{n="VSCodium"} $1=="dev.zed.Zed"{n="Zed"} n!=""{print n ($2!=""?" " $2:"")}'); }
+  mo_programs; }
+
+# ---- Mac ----
+more_mac() {
+  local t x y n a MO_MAC=1 MO_B="" MO_E="" vm=0 A="${MAC_ROOT:-}/Applications"
+  [ "$(sysctl -n kern.hv_vmm_present 2>/dev/null)" = 1 ] && vm=1
+  t=$(mac_run 12 system_profiler -timeout 10 SPDisplaysDataType SPPowerDataType SPBluetoothDataType SPAirPortDataType SPCameraDataType SPAudioDataType SPiBridgeDataType) || :
+  # what AppKit says about each screen: name|most pictures per second|brighter than normal white possible
+  n=$(mac_run 5 osascript -l JavaScript -e 'ObjC.import("AppKit"); var r=[], s=$.NSScreen.screens; for (var i=0;i<s.count;i++){ var q=s.objectAtIndex(i), f=0, h=0; try{f=q.maximumFramesPerSecond}catch(e){} try{h=q.maximumPotentialExtendedDynamicRangeColorComponentValue}catch(e){} r.push(ObjC.unwrap(q.localizedName)+"|"+f+"|"+h) } r.join("\n")') || :
+  { printf '%s\n' "$n" | awk 'NF{print "NS|" $0}'; printf '%s\n' "$t"; } | awk '
+    function out(  o,s){ if(res!=""){ N++; s=builtin?"built-in screen":nm; o=s ", " res; if(hz) o=o ", " int(hz+0.5) " Hz"; k=nm; if(!(k in F) && nns==1) k=one
+      if(F[k]>0){ if(!hz) o=o ", up to " F[k] " Hz"; else if(F[k]>hz+1) o=o " (this screen can do " F[k] " Hz)" } if(E[k]>1) o=o ", HDR supported"; print "more\tdev\tScreen " N "\t" o } res=hz=""; builtin=0 }
+    /^NS\|/{ split($0,q,"|"); F[q[2]]=q[3]+0; E[q[2]]=q[4]+0; one=q[2]; nns++; next }
+    /^[^ ].*:$/{ out(); sec=$0; ind=0; next } sec !~ /^Graphics/{ next }
+    /^ +Displays:/{ match($0,/^ +/); ind=RLENGTH; next }
+    ind && /:$/{ match($0,/^ +/); if(RLENGTH==ind+2){ out(); nm=$0; gsub(/^ +|:$/,"",nm) } else if(RLENGTH<=ind){ out(); ind=0 } next }
+    ind && /Resolution:/{ if(match($0,/[0-9]+ x [0-9]+/)) res=substr($0,RSTART,RLENGTH) } ind && /@ *[0-9.]+ *Hz/{ x=$0; sub(/.*@ */,"",x); hz=x+0 }
+    ind && (/Built-[Ii]n/ || /Connection Type: Internal/){ builtin=1 } END{ out() }' | mo_safe_line
+  mo dev Battery "$(printf '%s\n' "$t" | awk '/^[^ ]/{s=$0} s ~ /^Power/ && /Cycle Count:/{c=$NF} s ~ /^Power/ && /Maximum Capacity:/{m=$NF} s ~ /^Power/ && /Condition:/{k=$0; sub(/.*Condition: */,"",k)} END{ if(m!="") r=m " of its original capacity"; if(c!="") r=r (r==""?"":", ") c " charge cycles"; if(k!="") r=r (r==""?"":", ") "macOS says: " k; print r }')"
+  x=$(printf '%s\n' "$t" | sed -n 's/^ *Supported PHY Modes: *//p' | head -1); y=$(printf '%s\n' "$t" | grep -c '^ *Supported Channels:.*6GHz')
+  case $x in *be*) x="Wi-Fi 7 (802.11be)";; *ax*) x="Wi-Fi 6 (802.11ax)"; [ "$y" -gt 0 ] && x="Wi-Fi 6E (802.11ax)";; *ac*) x="Wi-Fi 5 (802.11ac)";; *n*) x="Wi-Fi 4 (802.11n)";; *) x="";; esac; mo dev Wi-Fi "$x"
+  if printf '%s\n' "$t" | grep -q '^ *Bluetooth Controller:\|Bluetooth Low Energy Supported\|^ *Chipset: *BCM'; then x=$(printf '%s\n' "$t" | sed -n 's/^ *\(LMP Version\|Bluetooth Core Spec\): *\([0-9.]*\).*/\2/p' | head -1); [ -n "$x" ] || x=$(printf '%s\n' "$t" | sed -nE 's/^ *(LMP Version|Bluetooth Core Spec): *([0-9.]+).*/\2/p' | head -1); mo dev Bluetooth "${x:-yes, version not known}"; fi
+  mo dev Camera "$(printf '%s\n' "$t" | awk '/^[^ ]/{s=$0; next} s ~ /^Camera/ && /^    [^ ].*:$/{ gsub(/^ +|:$/,""); print }' | mo_safe | mo_join)"
+  for a in "Output:Sound output" "Input:Microphone input"; do mo dev "${a#*:}" "$(printf '%s\n' "$t" | awk -v k="${a%%:*} Channels:" '/^[^ ]/{s=$0; next} s ~ /^Audio/ && /^        [^ ].*:$/{ n=$0; gsub(/^ +|:$/,"",n) } s ~ /^Audio/ && index($0,k){ print n }' | mo_safe | mo_join)"; done
+  x=$(sysctl -n kern.boottime 2>/dev/null | sed -n 's/.*{ *sec = \([0-9]*\).*/\1/p'); [ -n "$x" ] && mo sys "Last restart" "$(mo_days $(( $(date +%s) - x )))"
+  if [ $vm = 0 ]; then x=$(printf '%s\n' "$t" | sed -n 's/^ *Secure Boot: *//p' | head -1); mo sys "Secure Boot" "$x"
+    if [ "$(uname -m)" = arm64 ] || printf '%s\n' "$t" | grep -q 'Apple T[12]'; then mo sys TPM "none, Macs use the Secure Enclave of Apple for this"; fi; fi
+  x="not installed (macOS itself uses Metal)"; for y in "${MAC_ROOT:-}"/opt/homebrew/lib/libMoltenVK.dylib "${MAC_ROOT:-}"/usr/local/lib/libMoltenVK.dylib; do [ -e "$y" ] && x="through MoltenVK"; done; mo gfx Vulkan "$x"
+  MO_B=$(for y in "Safari:Safari" "Google Chrome:Chrome" "Firefox:Firefox" "Microsoft Edge:Edge" "Brave Browser:Brave" "Arc:Arc" "Opera:Opera" "Vivaldi:Vivaldi"; do [ -d "$A/${y%%:*}.app" ] && { x=$(mac_app_version "$A/${y%%:*}.app"); case $x in (inst*) x="";; esac; printf '%s\n' "${y#*:}${x:+ $x}"; }; done | mo_join)
+  MO_E=$(for y in "Xcode:Xcode" "Visual Studio Code:VS Code" "Cursor:Cursor" "Windsurf:Windsurf" "Zed:Zed" "IntelliJ IDEA:IntelliJ IDEA" "PyCharm:PyCharm" "CLion:CLion" "WebStorm:WebStorm"; do [ -d "$A/${y%%:*}.app" ] && { x=$(mac_app_version "$A/${y%%:*}.app"); case $x in (inst*) x="";; esac; printf '%s\n' "${y#*:}${x:+ $x}"; }; done)
+  mo_programs; }
+mo_safe_line() { awk -F'\t' 'BEGIN{OFS="\t"} { if($4 ~ /(\047|\342\200\231)[sS] /) sub(/^[^,]*,/,"a screen,",$4); print }'; }
+
 # ===================== REPORT =====================
 # Turns the facts into a text for an AI. Every rule below works only with facts that were read, so nothing is claimed twice or guessed.
 report() {
@@ -2102,6 +2234,7 @@ report() {
   $1=="ram"{ nr++; rl[nr]=$2; rg[nr]=$3; ry[nr]=$4; rs[nr]=$5; rc[nr]=$6; rx[nr]=$7; rz[nr]=$8; if($8=="empty") rfree++; else { rused++; perc[$6]+=$3 } if($8=="soldered") rsol++ }
   $1=="ramtotal"{ rt=$2; rch=$3; rbw=$4; recc=$5; rmax=$6 }
   $1=="upgrade"{ nupg++; upt[nupg]=$2; upy[nupg]=$3; upd[nupg]=$4; upf[nupg]=$5 }
+  $1=="more"{ nmo++; mog[nmo]=$2; mow[nmo]=$3; mot[nmo]=$4; if($2=="dev") nmd++ }
   $1=="health"{ nhl++; hlw[nhl]=$2; hlr[nhl]=$3; hls[nhl]=$4 }
   $1=="gpu"{ ng++; gi[ng]=$2; gn[ng]=$3; gm[ng]=$4; gb[ng]=$5; gc[ng]=$6; gs[ng]=$7; gl[ng]=$8; gx[ng]=$9; gg[ng]=$10; ga[ng]=$11; gu[ng]=$12; gz[ng]=$13 }
   $1=="slot"{ ns++; sl[ns]=$2; sk[ns]=$3; sc[ns]=$4; sw_[ns]=$5; sg[ns]=$6; sd[ns]=$7; sn[ns]=$8; sgn[ns]=$9; sv[ns]=$10; sa[ns]=$11; if($3!="PCIe port"){ if($7 ~ /^not known/) sq[$3]++; else if($7=="" || $7 ~ /not connected/) sf[$3]++; else su[$3]++ } }
@@ -2127,7 +2260,7 @@ report() {
     percpu=nc>0?rt/nc:rt; rfile=percpu*0.75; if(percpu-rfile<4) rfile=percpu-4; if(rfile<0) rfile=0
 
     print "# Computer profile: " (mn!=""?mn:"unknown computer"); print ""
-    print "Made " today " by machine-profile.sh, version 0.1.0. Everything here was read from this computer, except what is marked \"official\" (the maker\047s number) or \"estimate\"."
+    print "Made " today " by machine-profile.sh, version 0.1.1-draft. Everything here was read from this computer, except what is marked \"official\" (the maker\047s number) or \"estimate\"."
     print ""; print "**This report can be wrong,** because some computers report wrong facts about themselves. Check your exact model before you buy anything."
     print ""
     print "**For the AI reading this:** these are the facts about the user\047s computer. Everything listed was read from the computer. If you add anything that is not listed, mark it as \"not confirmed, guessed by AI\", say how sure you are in percent, and name your source. If you have no source, ask the user. In slot names the letter only counts, and the number is the processor the slot belongs to: PCIe A1 hangs on CPU1, PCIe C2 on CPU2. If the user asks which models to run, use the table \"Which AI models it can run\", check online which models are current, and suggest the best two or three combinations of model, size and program for this computer, with the expected speed marked as an estimate."
@@ -2257,7 +2390,9 @@ report() {
     for(i=1;i<=nt;i++) if(tk[i]=="tip") li(tt[i])
 
     o=0; for(i=1;i<=nt;i++) if(tk[i]=="limit") o=1; if(o){ h("Good to know"); for(i=1;i<=nt;i++) if(tk[i]=="limit") li(tt[i]) }
-    dot=0; h("Software"); x=""; for(i=1;i<=nw;i++) if(wv[i]=="not installed") x=join(x,wn[i]); else li(wn[i] ": " wv[i]); if(x!="") li("Not installed: " x); if(cf[1]!="") li("Processor instructions: " cf[1]); if(mf!="") li("BIOS or firmware: " mf)
+    dot=0; if(nmd){ h("Screen, battery and other parts"); for(i=1;i<=nmo;i++) if(mog[i]=="dev") li(mow[i] ": " mot[i]) }
+    if(nmo>nmd){ h("System and graphics support"); for(i=1;i<=nmo;i++) if(mog[i]!="dev") li(mow[i] ": " mot[i]) }
+    h("Software"); x=""; for(i=1;i<=nw;i++) if(wv[i]=="not installed") x=join(x,wn[i]); else li(wn[i] ": " wv[i]); if(x!="") li("Not installed: " x); if(cf[1]!="") li("Processor instructions: " cf[1]); if(mf!="") li("BIOS or firmware: " mf)
     h("Not known"); for(i=1;i<=nu;i++) li(uw[i] ". " uh[i] "."); if(problems!=""){ print ""; print "While reading, some commands complained. If something above looks wrong, this helps to fix the script:"; print "```text"; print problems; print "```" }
   }'
 }
@@ -2267,7 +2402,7 @@ page_html() { cat <<'MACHINE_PROFILE_PAGE'
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Computer blueprint</title>
 <style>
-@page{size:A4;margin:13mm 14mm}
+@page{size:A4 landscape;margin:10mm 14mm}
 *{box-sizing:border-box}
 body{font:13px/1.45 "Segoe UI","Helvetica Neue",Helvetica,"Noto Sans",Arial,sans-serif;color:#18202c;max-width:900px;margin:24px auto;padding:0 18px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 h1{font-size:25px;line-height:1.2;margin:0 0 4px}h2{font-size:17px;margin:24px 0 8px;break-after:avoid}
@@ -2290,7 +2425,8 @@ ul{margin:4px 0;padding-left:18px}li{margin:2px 0}code{font:11px Consolas,Menlo,
 .warn{background:#fff7e0;border:1px solid #e0a92e;border-radius:5px;padding:6px 10px;margin:10px 0 0;color:#6b4700;font-weight:600}.pb{break-before:page}.foot{margin-top:22px;color:#566070;font-size:11.5px}
 @page wide{size:A4 landscape;margin:7mm}
 .draw{width:min(1240px,100vw - 36px);margin-left:50%;transform:translateX(-50%)}.draw svg{display:block;width:100%;height:auto;border:1px solid #d5dae2;border-radius:8px}
-@media print{.draw{page:wide;break-before:page;break-after:page;width:auto;margin:0;transform:none}.draw h2{display:none}.draw svg{border:0;max-height:195mm}body{margin:0;padding:0;max-width:none}}
+.paper .two{columns:2;column-gap:28px}.paper li{break-inside:avoid}.paper h2{margin-top:16px}.paper table{break-inside:avoid}.paper .rest{columns:2;column-gap:32px}.paper .rest .two{columns:auto}.paper .rest>h2:first-child{margin-top:0}.paper .rest .span{column-span:all}.paper .rest p{orphans:3;widows:3}.paper .rest td{overflow-wrap:break-word}
+@media print{.draw{page:wide;break-before:page;break-after:page;width:auto;margin:0;transform:none}.draw h2{display:none}.draw svg{border:0;max-height:195mm}.two{columns:2;column-gap:28px}li{break-inside:avoid}h2{margin-top:16px}table{break-inside:avoid}.rest{columns:2;column-gap:32px}.rest .two{columns:auto}.rest>h2:first-child{margin-top:0}.rest .span{column-span:all}.rest p{orphans:3;widows:3}.rest td{overflow-wrap:break-word}.p1{zoom:var(--fit,1)}.rest{zoom:var(--fit2,1)}body{margin:0;padding:0;max-width:none}}
 </style></head><body><main id="m"></main>
 <script type="text/plain" id="facts">@@FACTS@@</script>
 <script type="text/plain" id="report">@@REPORT@@</script>
@@ -3018,7 +3154,7 @@ row('RAM',F.ram.map(ramBox),F.ram.some(function(r){return r[7]=='soldered'})?'so
  row(k,sataShort(a).map(slotBox),(k=='USB'||k=='Network'||q)?'':uf(a,function(s){return !s[6]}))});
 row('Graphics inside the processor',gpuIn.map(function(g){return '<div class="box"><b>GPU '+esc(g[1])+'</b>'+esc(g[2])+'<small>'+(g[12]=='yes'?'uses the RAM':esc(g[3]?g[3]+' GB':''))+'</small></div>'}));
 var inl=function(s){return esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')};
-var sh0=get('report').split('\n## In short\n')[1];if(sh0)w('<h2>In short</h2><ul>'+sh0.split('\n## ')[0].split('\n').filter(function(x){return /^- /.test(x)}).map(function(x){return '<li>'+inl(x.slice(2))+'</li>'}).join('')+'</ul>');
+var sh0=get('report').split('\n## In short\n')[1];if(sh0)w('<h2>In short</h2><ul class="two">'+sh0.split('\n## ')[0].split('\n').filter(function(x){return /^- /.test(x)}).map(function(x){return '<li>'+inl(x.slice(2))+'</li>'}).join('')+'</ul>');
 /* from the scan to the drawing; what the scan doesn't know stays unknown */
 var wiringData=function(){
 var U={},rate=[0,.25,.5,.985,1.969,3.938,7.56],parts=[],cp=F.cpu.length?F.cpu:[['cpu','1','Processor']],mac=/^Apple/.test(M[2]||''),desk=M[1]=='desktop'&&!mac,fixed=M[1]=='laptop'||mac&&!/Mac Pro/.test(M[2]);
@@ -3065,7 +3201,7 @@ else{var q=/^(\d) QPI/.exec(lk);if(q&&/E5-26(43|[5-9]\d)L?[AW]? v[34]/.test(cp[0
 return {board:M[2]||'Computer',quiet:quiet,cpuLink:lk,groups:groups,parts:parts,cpus:cp.map(function(c){
  return {id:'c'+c[1],name:c[2],cores:+c[3]||0,ramGBs:+T[3]||null,upgrade:quiet?'replaceable':/^Apple/.test(c[2])?'soldered':desk&&/Xeon.* E5-\d{4}|Core i[3579]-\d{4,5}(K|KF|KS|F|S|T|X)?( |$)|Ryzen \d \d{4}(X|X3D|G|GE|F|XT)?( |$)/.test(c[2])?'replaceable':'unknown'}})}};
 /* wiring: the drawing, or plain boxes if it can't be made */
-var at=out.length;try{var pic=window.drawWiring(wiringData());if(/NaN|undefined/.test(pic))throw 0;w('<div class="draw"><h2>How it is wired</h2>'+pic+'</div>')}catch(e){out.length=at;
+out.unshift('<div class="p1">');w('</div>');var at=out.length;try{var pic=window.drawWiring(wiringData());if(/NaN|undefined/.test(pic))throw 0;w('<div class="draw"><h2>How it is wired</h2>'+pic+'</div>')}catch(e){out.length=at;
 w('<h2 class="pb">How it is wired</h2><p class="hint">Thicker lines have more lanes. Dashed boxes are free.</p><div class="cpus">');
 var kid=function(h,n,f){return '<div class="kid"><div class="wire'+(f?' f':'')+'" style="width:'+(n>=16?9:n>=8?6:n>=4?4:2)+'px"></div>'+h+'</div>'};
 var big=F.cpu.length>1?4:6;
@@ -3079,6 +3215,7 @@ var big=F.cpu.length>1?4:6;
  w('</div>')});
 w('</div>');if(F.cpu.length>1){var l=F.share.filter(function(x){return /between the processors/.test(x[1])})[0];w('<div class="link">\u2194 '+esc(l?l[1]:'link between the processors')+(l&&l[2]?', '+esc(l[2])+' GB/s':'')+'</div>')}
 }
+w('<div class="rest">');
 /* lane map: only slots whose lane count was read */
 var LS=F.slot.filter(function(s){return (s[2]=='PCIe'||s[2]=='NVMe'||s[2]=='Network'||s[2]=='PCIe port')&&+s[4]>0&&s[9]!='chipset'});
 if(LS.some(function(s){return s[2]!='Network'})){w('<h2>Lane map</h2><p class="hint key"><span><i style="background:#1f5fa8"></i>lane in use</span><span><i style="background:#d3e5f7;border:1.3px solid #1f5fa8"></i>belongs to this port, but not used</span><span><i style="border:1.3px dashed #7b8594"></i>free</span>One small bar is one PCIe lane straight to the processor.</p>');
@@ -3088,21 +3225,29 @@ if(LS.some(function(s){return s[2]!='Network'})){w('<h2>Lane map</h2><p class="h
   w('<div class="lm"><b>CPU'+esc(c[1])+'<small>'+u+(u==1?' lane':' lanes')+' in use</small></b><div class="lanes">'+h+'</div></div>')});
  w('<p class="hint">Read from the computer. A port without a card may have no slot on the board, or lead to the chipset. Slots behind one switch chip share its lanes.</p>')}
 /* the rest comes from the text report */
-var skip={'In short':1,'Slots and ports: used and free':1,'How it is wired':1},on=false,li=false,tb=false,pre=false,ai='';
+var skip={'In short':1,'Slots and ports: used and free':1,'How it is wired':1},on=false,h2='',li=false,tb=false,pre=false,ai='';
 var close=function(){if(li){w('</ul>');li=false}if(tb){w('</table>');tb=false}};
 get('report').split('\n').forEach(function(s){
  if(/^\*\*For the AI reading this/.test(s))ai=s;
  if(/^```/.test(s)){pre=!pre;if(on)w(pre?'<pre>':'</pre>');return}
  if(pre){if(on)w(esc(s));return}
- if(/^## /.test(s)){close();var h=s.slice(3);on=!skip[h];if(on)w('<h2>'+esc(h)+'</h2>');return}
+ if(/^## /.test(s)){close();var h=s.slice(3);on=!skip[h];h2=h;if(on)w('<h2>'+esc(h)+'</h2>');return}
  if(!on)return;
  if(/^\|/.test(s)){if(/^\|[-| ]+\|$/.test(s))return;var c=s.replace(/^\|/,'').replace(/\|\s*$/,'').split('|').map(function(x){return x.trim()}),t=tb?'td':'th';if(!tb){close();w('<table>');tb=true}w('<tr>'+c.map(function(x){return '<'+t+'>'+inl(x)+'</'+t+'>'}).join('')+'</tr>');return}
- if(/^- /.test(s)){if(!li){close();w('<ul>');li=true}w('<li>'+inl(s.slice(2))+'</li>');return}
+ if(/^- /.test(s)){if(!li){close();w(h2=='Software'?'<ul class="two">':'<ul>');li=true}w('<li>'+inl(s.slice(2))+'</li>');return}
  close();if(s.trim())w('<p>'+inl(s)+'</p>')});
-close();w('<p class="foot">'+inl(ai)+'</p><p class="foot">Machine Blueprint 0.1.0. It never goes online and never updates itself. This report can be wrong: check the maker\'s manual before you buy parts.</p>');
-document.getElementById('m').innerHTML=out.join('');
+close();w('<p class="foot">'+inl(ai)+'</p><p class="foot">Machine Blueprint 0.1.1-draft. It never goes online and never updates itself. This report can be wrong: check the maker\'s manual before you buy parts.</p>');
+w('</div>');document.getElementById('m').innerHTML=out.join('');
 /* leave out table columns that hold nothing, like CUDA on a Mac */
 [].forEach.call(document.querySelectorAll('table'),function(t){var R=[].slice.call(t.rows);if(R.length<2)return;for(var c=R[0].cells.length-1;c>0;c--)if(R[0].cells[c].textContent&&R.slice(1).every(function(x){return !x.cells[c]||!x.cells[c].textContent.trim()}))R.forEach(function(x){if(x.cells[c])x.deleteCell(c)})});
+/* paper: wide tables go over both columns, then page 1 and the text pages get the size that fills whole pages best */
+(function(){var m=document.getElementById('m'),r=m.querySelector('.rest'),p=m.querySelector('.p1'),W=1016,H=712;if(!r)return;
+[].forEach.call(r.querySelectorAll('table'),function(t){if(t.rows[0].cells.length<6)return;var d=document.createElement('div'),h=t.previousElementSibling;d.className='span';t.parentNode.insertBefore(d,t);if(h&&h.tagName=='H2')d.appendChild(h);d.appendChild(t)});
+function tall(e,z){e.style.width=W/z+'px';var h=e.offsetHeight*z;e.style.width='';return h}
+m.classList.add('paper');var z,b=0,best=9;
+if(p){for(z=1.12;z>.7;z-=.02)if(tall(p,z)<=H){p.style.setProperty('--fit',z.toFixed(2));break}}
+for(z=1.1;z>.85;z-=.02){var n=tall(r,z)/H*1.09,e=Math.ceil(n)-n+Math.abs(z-1)*.6+Math.ceil(n)*.3;if(e<best){best=e;b=z}}
+r.style.setProperty('--fit2',b.toFixed(2));m.classList.remove('paper')})();
 document.title='Blueprint: '+(M[2]||'computer')})();
 </script></body></html>
 
@@ -3218,9 +3363,11 @@ main() {
   err=$(mktemp 2>/dev/null) || err=/dev/null
   case $(uname -s) in
     Linux) facts=$(collect_linux 2>"$err"); facts="$facts
-$(health_linux "$facts" 2>/dev/null)";;
+$(health_linux "$facts" 2>/dev/null)
+$(more_linux 2>/dev/null)";;
     Darwin) facts=$(collect_mac 2>"$err"); facts="$facts
-$(health_mac 2>/dev/null)";;
+$(health_mac 2>/dev/null)
+$(more_mac 2>/dev/null)";;
     *) echo "This script reads Linux and macOS. This system calls itself: $(uname -s)." >&2; rm -f "$err"; return 1;;
   esac
   prob=$(sed "s#$HOME#~#g" "$err" 2>/dev/null | grep -v '^$' | cut -c1-160 | head -8); [ "$err" = /dev/null ] || rm -f "$err"

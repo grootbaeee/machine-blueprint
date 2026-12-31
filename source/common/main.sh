@@ -107,9 +107,11 @@ main() {
   err=$(mktemp 2>/dev/null) || err=/dev/null
   case $(uname -s) in
     Linux) facts=$(collect_linux 2>"$err"); facts="$facts
-$(health_linux "$facts" 2>/dev/null)";;
+$(health_linux "$facts" 2>/dev/null)
+$(more_linux 2>/dev/null)";;
     Darwin) facts=$(collect_mac 2>"$err"); facts="$facts
-$(health_mac 2>/dev/null)";;
+$(health_mac 2>/dev/null)
+$(more_mac 2>/dev/null)";;
     *) echo "This script reads Linux and macOS. This system calls itself: $(uname -s)." >&2; rm -f "$err"; return 1;;
   esac
   prob=$(sed "s#$HOME#~#g" "$err" 2>/dev/null | grep -v '^$' | cut -c1-160 | head -8); [ "$err" = /dev/null ] || rm -f "$err"

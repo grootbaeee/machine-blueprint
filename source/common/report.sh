@@ -29,6 +29,7 @@ report() {
   $1=="ram"{ nr++; rl[nr]=$2; rg[nr]=$3; ry[nr]=$4; rs[nr]=$5; rc[nr]=$6; rx[nr]=$7; rz[nr]=$8; if($8=="empty") rfree++; else { rused++; perc[$6]+=$3 } if($8=="soldered") rsol++ }
   $1=="ramtotal"{ rt=$2; rch=$3; rbw=$4; recc=$5; rmax=$6 }
   $1=="upgrade"{ nupg++; upt[nupg]=$2; upy[nupg]=$3; upd[nupg]=$4; upf[nupg]=$5 }
+  $1=="more"{ nmo++; mog[nmo]=$2; mow[nmo]=$3; mot[nmo]=$4; if($2=="dev") nmd++ }
   $1=="health"{ nhl++; hlw[nhl]=$2; hlr[nhl]=$3; hls[nhl]=$4 }
   $1=="gpu"{ ng++; gi[ng]=$2; gn[ng]=$3; gm[ng]=$4; gb[ng]=$5; gc[ng]=$6; gs[ng]=$7; gl[ng]=$8; gx[ng]=$9; gg[ng]=$10; ga[ng]=$11; gu[ng]=$12; gz[ng]=$13 }
   $1=="slot"{ ns++; sl[ns]=$2; sk[ns]=$3; sc[ns]=$4; sw_[ns]=$5; sg[ns]=$6; sd[ns]=$7; sn[ns]=$8; sgn[ns]=$9; sv[ns]=$10; sa[ns]=$11; if($3!="PCIe port"){ if($7 ~ /^not known/) sq[$3]++; else if($7=="" || $7 ~ /not connected/) sf[$3]++; else su[$3]++ } }
@@ -184,7 +185,9 @@ report() {
     for(i=1;i<=nt;i++) if(tk[i]=="tip") li(tt[i])
 
     o=0; for(i=1;i<=nt;i++) if(tk[i]=="limit") o=1; if(o){ h("Good to know"); for(i=1;i<=nt;i++) if(tk[i]=="limit") li(tt[i]) }
-    dot=0; h("Software"); x=""; for(i=1;i<=nw;i++) if(wv[i]=="not installed") x=join(x,wn[i]); else li(wn[i] ": " wv[i]); if(x!="") li("Not installed: " x); if(cf[1]!="") li("Processor instructions: " cf[1]); if(mf!="") li("BIOS or firmware: " mf)
+    dot=0; if(nmd){ h("Screen, battery and other parts"); for(i=1;i<=nmo;i++) if(mog[i]=="dev") li(mow[i] ": " mot[i]) }
+    if(nmo>nmd){ h("System and graphics support"); for(i=1;i<=nmo;i++) if(mog[i]!="dev") li(mow[i] ": " mot[i]) }
+    h("Software"); x=""; for(i=1;i<=nw;i++) if(wv[i]=="not installed") x=join(x,wn[i]); else li(wn[i] ": " wv[i]); if(x!="") li("Not installed: " x); if(cf[1]!="") li("Processor instructions: " cf[1]); if(mf!="") li("BIOS or firmware: " mf)
     h("Not known"); for(i=1;i<=nu;i++) li(uw[i] ". " uh[i] "."); if(problems!=""){ print ""; print "While reading, some commands complained. If something above looks wrong, this helps to fix the script:"; print "```text"; print problems; print "```" }
   }'
 }
