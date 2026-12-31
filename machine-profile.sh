@@ -1,5 +1,5 @@
 #!/bin/bash
-# machine-profile.sh, version 0.1.1-draft
+# machine-profile.sh, version 0.9.0
 # Tells an AI (or you) everything about this computer: what is wired to what, which slots are used or free,
 # the hardware, the system, the software, and which local AI models it can run.
 #
@@ -2291,7 +2291,7 @@ report() {
     percpu=nc>0?rt/nc:rt; rfile=percpu*0.75; if(percpu-rfile<4) rfile=percpu-4; if(rfile<0) rfile=0
 
     print "# Computer profile: " (mn!=""?mn:"unknown computer"); print ""
-    print "Made " today " by machine-profile.sh, version 0.1.1-draft. Everything here was read from this computer, except what is marked \"official\" (the maker\047s number) or \"estimate\"."
+    print "Made " today " by machine-profile.sh, version 0.9.0. Everything here was read from this computer, except what is marked \"official\" (the maker\047s number) or \"estimate\"."
     print ""; print "**This report can be wrong,** because some computers report wrong facts about themselves. Check your exact model before you buy anything."
     print ""
     print "**For the AI reading this:** these are the facts about the user\047s computer. Everything listed was read from the computer. If you add anything that is not listed, mark it as \"not confirmed, guessed by AI\", say how sure you are in percent, and name your source. If you have no source, ask the user. In slot names the letter only counts, and the number is the processor the slot belongs to: PCIe A1 hangs on CPU1, PCIe C2 on CPU2. If the user asks which models to run, use the table \"Which AI models it can run\", check online which models are current, and suggest the best two or three combinations of model, size and program for this computer, with the expected speed marked as an estimate."
@@ -3267,7 +3267,7 @@ get('report').split('\n').forEach(function(s){
  if(/^\|/.test(s)){if(/^\|[-| ]+\|$/.test(s))return;var c=s.replace(/^\|/,'').replace(/\|\s*$/,'').split('|').map(function(x){return x.trim()}),t=tb?'td':'th';if(!tb){close();w('<table>');tb=true}w('<tr>'+c.map(function(x){return '<'+t+'>'+inl(x)+'</'+t+'>'}).join('')+'</tr>');return}
  if(/^- /.test(s)){if(!li){close();w(h2=='Software'?'<ul class="two">':'<ul>');li=true}w('<li>'+inl(s.slice(2))+'</li>');return}
  close();if(s.trim())w('<p>'+inl(s)+'</p>')});
-close();w('<p class="foot">'+inl(ai)+'</p><p class="foot">Machine Blueprint 0.1.1-draft. It never goes online and never updates itself. This report can be wrong: check the maker\'s manual before you buy parts.</p>');
+close();w('<p class="foot">'+inl(ai)+'</p><p class="foot">Machine Blueprint 0.9.0. It never goes online and never updates itself. This report can be wrong: check the maker\'s manual before you buy parts.</p>');
 w('</div>');document.getElementById('m').innerHTML=out.join('');
 /* leave out table columns that hold nothing, like CUDA on a Mac */
 [].forEach.call(document.querySelectorAll('table'),function(t){var R=[].slice.call(t.rows);if(R.length<2)return;for(var c=R[0].cells.length-1;c>0;c--)if(R[0].cells[c].textContent&&R.slice(1).every(function(x){return !x.cells[c]||!x.cells[c].textContent.trim()}))R.forEach(function(x){if(x.cells[c])x.deleteCell(c)})});
