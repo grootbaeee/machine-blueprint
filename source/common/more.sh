@@ -135,4 +135,4 @@ more_mac() {
   MO_B=$(mo_apps "Safari:Safari" "Google Chrome:Chrome" "Firefox:Firefox" "Microsoft Edge:Edge" "Brave Browser:Brave" "Arc:Arc" "Opera:Opera" "Vivaldi:Vivaldi" | mo_join)
   MO_E=$(mo_apps "Xcode:Xcode" "Visual Studio Code:VS Code" "Cursor:Cursor" "Windsurf:Windsurf" "Zed:Zed" "IntelliJ IDEA:IntelliJ IDEA" "IntelliJ IDEA CE:IntelliJ IDEA CE" "PyCharm:PyCharm" "PyCharm CE:PyCharm CE" "CLion:CLion" "WebStorm:WebStorm")
   mo_programs; }
-mo_safe_line() { awk -F'\t' 'BEGIN{OFS="\t"} { if($4 ~ /(\047|\342\200\231)[sS]? |iPhone|iPad|MacBook/) sub(/^[^,]*,/,"a screen,",$4); print }'; }
+mo_safe_line() { awk -F'\t' 'BEGIN{OFS="\t"} { if($4 ~ /(\047|\342\200\231)[sS]?([^A-Za-z]|$)|iPhone|iPad|MacBook/ && match($4,/, [0-9]+ x [0-9]+/)) $4="a screen" substr($4,RSTART); print }'; }

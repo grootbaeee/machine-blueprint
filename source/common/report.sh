@@ -26,7 +26,7 @@ report() {
   $1=="machine"{ mk=$2; mn=$3; mid=$4; mb=$5; mf=$6; my=$7 }
   $1=="os"{ on=$2; okn=$3; oa=$4; od=$5 }
   $1=="cpu"{ nc++; cn[nc]=$3; cc[nc]=$4; ct[nc]=$5; cg[nc]=$6; cl[nc]=$7; cf[nc]=$8; cd[nc]=$9; cores+=$4; threads+=$5 }
-  $1=="ram"{ nr++; rl[nr]=$2; rg[nr]=$3; ry[nr]=$4; rs[nr]=$5; rc[nr]=$6; rx[nr]=$7; rz[nr]=$8; if($8=="empty") rfree++; else { rused++; perc[$6]+=$3 } if($8=="soldered") rsol++ }
+  $1=="ram"{ nr++; rl[nr]=$2; rg[nr]=$3; ry[nr]=$4; rs[nr]=$5; rc[nr]=$6; rx[nr]=$7; rz[nr]=$8; if($8=="empty") rfree++; else { rused++; perc[$6]+=$3 } if($8=="soldered"){ rsol++; if($4 !~ /^LPDDR/) rsd++ } }
   $1=="ramtotal"{ rt=$2; rch=$3; rbw=$4; recc=$5; rmax=$6 }
   $1=="upgrade"{ nupg++; upt[nupg]=$2; upy[nupg]=$3; upd[nupg]=$4; upf[nupg]=$5 }
   $1=="more"{ nmo++; mog[nmo]=$2; mow[nmo]=$3; mot[nmo]=$4; if($2=="dev") nmd++ }
@@ -41,6 +41,7 @@ report() {
   $1=="x" && $2=="display"{ disp[$3]=1 }
   $1=="x" && $2=="used"{ inuse[$3]=$4 }
   END {
+    rmix=(rsol && (rused>rsol || (rfree && rsd)))   # part of the RAM is soldered, part is in slots
     problems=ENVIRON["PROFILE_PROBLEMS"]; mac=(on ~ /^(macOS|Mac OS)/); arm=(oa ~ /^(arm64|aarch64)/)
     # graphics: fill gaps from the table
     for(i=1;i<=ng;i++){ q=tolower(gn[i]); for(j=1;j<=np;j++) if(q ~ pat[j]){ sp[i]=j; break }
@@ -65,7 +66,7 @@ report() {
     li("Computer: " (mn!=""?mn:"name not known") (mid!="" && index(mn,mid)==0?" (" mid ")":"") (my!=""?", " my:"") (mk!="unknown"?", " mk:"") (mb!="" && index(mb,mn)==0?", board " mb:""))
     x=nc>1?nc " x ":""; li("Processor" (nc>1?"s":"") ": " x cn[1] ", " plural(cores,"core") (threads>cores?", " threads " threads":"") (cg[1]!=""?", up to " cg[1] " GHz":""))
     x=ry[1]; for(i=1;i<=nr;i++) if(rg[i]>0){ x=ry[i] (rs[i]!=""?"-" rs[i]:""); break }
-    li("RAM: " rt " GB" (x!=""?" " x:"") (recc=="yes"?" with ECC":"") (rsol?", soldered":nr?", " rused " of " nr " slots used":"") (rbw!=""?", up to " rbw " GB/s" (nc>1?" per processor":"") " (in theory)":""))
+    li("RAM: " rt " GB" (x!=""?" " x:"") (recc=="yes"?" with ECC":"") (rmix?", partly soldered, " rused-rsol " of " nr-rsol " slots used":rsol?", soldered":nr?", " rused+0 " of " nr " slots used":"") (rbw!=""?", up to " rbw " GB/s" (nc>1?" per processor":"") " (in theory)":""))
     for(i=1;i<=ng;i++) li("GPU " gi[i] ": " gn[i] (gz[i]=="yes"?", shares the RAM":gm[i]!=""?", " gm[i] " GB":gmt[i]!=""?", " gmt[i] " GB (this name exists with several sizes)":"") (gb[i]!=""?", memory speed " n0(gb[i]) " GB/s (official)":"") (gs[i]!=""?", in " gs[i]:""))
     if(!ng) li("Graphics: none found")
     for(i=1;i<=nd;i++) li("Drive: " dn[i] ", " dg[i] " GB" (dk[i]!="" && index(dn[i],dk[i])==0?", " dk[i]:"") (df_[i]!=""?", " df_[i] " GB free":"") (dr[i]!=""?", " dr[i]:""))
@@ -73,7 +74,7 @@ report() {
 
     h("Slots and ports: used and free")
     print "| Kind | Used | Free |"; print "|---|---|---|"
-    if(nr) print "| RAM | " (rsol?"soldered, no slots":rused+0) " | " (rsol?"":rfree+0) " |"
+    if(nr) print "| RAM | " (rmix?rused-rsol ", and part of the RAM is soldered":rsol?"soldered, no slots":rused+0) " | " (rsol && !rmix?"":rfree+0) " |"
     m=split("PCIe,NVMe,SATA,Thunderbolt,Network",kd,","); for(k=1;k<=m;k++) if(su[kd[k]]+sf[kd[k]]+sq[kd[k]]) print "| " kd[k] " | " su[kd[k]]+0 " | " sf[kd[k]]+0 (sq[kd[k]]?", not known for " sq[kd[k]]:"") " |"
     print ""; print "| Name | What is in it | Belongs to | Link | Address or printed name |"; print "|---|---|---|---|---|"
     for(i=1;i<=nr;i++) print "| " rl[i] " | " (rz[i]=="empty"?"**free**":rg[i] " GB " ry[i] (rs[i]!=""?"-" rs[i]:"") (rz[i]=="soldered"?", soldered":"")) " | CPU" rc[i] " | | " rx[i] " |"
@@ -161,7 +162,7 @@ report() {
     for(i=1;i<=ng;i++) if(sp[i]){ j=sp[i]; x=keep(pl[j],"FP16 BF16 FP8"); if(x!="") li("GPU " gi[i] " has no hardware support for " orl(x) ". Programs that need " (x ~ / /?"these formats":"this format") " fail or get slow; 4-bit and 8-bit GGUF models in llama.cpp work" (has(pf[j],"FP16")?", and so does FP16":"") "."); if(pc[j]!="" && pc[j]!="current") li("GPU " gi[i] " (" pa[j] ") needs CUDA toolkit " pc[j] " or older. Newer toolkits can\047t build programs for it.") }
     for(i=1;i<=ng;i++) if(gl[i]!="" && gx[i]!="" && gl[i]+0<gx[i]+0 && !mac) li("GPU " gi[i] " runs on " gl[i] " of its " gx[i] " lanes. Loading models and splitting them with RAM is slower; models that fit in its memory are hardly affected.")
     for(i=1;i<=ng;i++) for(j=1;j<=ns;j++) if(gs[i]!="" && sl[j]==gs[i] && sv[j]=="chipset") li("GPU " gi[i] " hangs on the chipset, so it shares its link with drives, USB and network.")
-    x=""; for(i=1;i<=nupg;i++) if(upt[i]=="RAM") x=upy[i]; if(rsol){ if(x=="" || x=="soldered") li("The RAM is soldered: it can\047t be upgraded.") } else if(nr && !rfree) li("All RAM slots are full: more RAM means replacing sticks.")
+    x=""; for(i=1;i<=nupg;i++) if(upt[i]=="RAM") x=upy[i]; if(rsol){ if((x=="" && !rmix) || x=="soldered") li("The RAM is soldered: it can\047t be upgraded.") } else if(nr && !rfree) li("All RAM slots are full: more RAM means replacing sticks.")
     if(rch==1 && !rsol && mk!="board" && nr>1) li("Only one RAM channel is in use. A second matching stick would about double the RAM speed.")
     if(nc && oa ~ /x86_64/ && cf[1]!="" && !has(cf[1],"avx2")) li("The processor has no AVX2: many AI programs won\047t start or run slowly.")
     for(i=1;i<=nd;i++) if(df_[i]!="" && df_[i]<40 && dr[i]!="external") li("Only " df_[i] " GB free on " (dr[i]=="system"?"the system drive":dn[i]) ".")

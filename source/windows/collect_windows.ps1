@@ -55,7 +55,7 @@ function WinProps($id) {   # link, place in the tree and driver of one device; e
   try {
     if ($script:WinPnp.ContainsKey($id)) { $list = @((Invoke-CimMethod -InputObject $script:WinPnp[$id] -MethodName GetDeviceProperties -Arguments @{ devicePropertyKeys = $keys } -OperationTimeoutSec 4 -ErrorAction Stop).deviceProperties) }
   } catch { $list = @(); $slow = $_.Exception -is [TimeoutException] -or "$($_.FullyQualifiedErrorId)" -match '0x0*40004' -or $w.Elapsed.TotalSeconds -gt 3.5 }
-  if ($slow) { $script:WinLate = $true } elseif (-not $list.Count) {   # after a timeout never ask again: the next command has no time limit
+  if ($slow) { $script:WinLate = $true } elseif (-not $list.Count -and -not $script:WinLate) {   # after a timeout never ask again: the next command has no time limit
     try { $list = @(Get-PnpDeviceProperty -InstanceId $id -KeyName $keys -ErrorAction Stop) } catch { $list = @() } }
   $script:WinPropClock.Stop()
   foreach ($x in $list) { if ($x -and $null -ne $x.Data) { $h[($x.KeyName -replace '^DEVPKEY_(Device|PciDevice)_', '')] = $x.Data } }
@@ -273,7 +273,7 @@ function WinSlots($pci, $laptop) {   # cards, NVMe drives, free slots, network
 function WinGpus($pci) {
   $vc = @{}; $other = @(); foreach ($v in (WinCim 'Win32_VideoController')) { if ($v -and $v.PNPDeviceID) { $vc["$($v.PNPDeviceID)"] = $v; if ($v.PNPDeviceID -like 'ACPI\*') { $other += $v } } }
   $smi = @{}; $f = WinFind 'nvidia-smi'; if (-not $f) { foreach ($x in "$env:SystemRoot\System32\nvidia-smi.exe", "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe") { if (-not $f -and (Test-Path -LiteralPath $x)) { $f = $x } } }
-  if ($f) { foreach ($l in ((WinRun $f '--query-gpu=pci.bus_id,name,memory.total,driver_version,pcie.link.width.max,pcie.link.gen.max --format=csv,noheader,nounits' 10000) -split "`r?`n")) { $a = @($l -split ',\s*'); if ($a.Count -ge 6 -and $a[0] -match '([0-9A-F]{4}):([0-9A-F]{2}:[0-9A-F]{2}\.\d)\s*$') { $q = $Matches[2].ToLower(); if ($Matches[1] -ne '0000') { $q = $Matches[1].ToLower() + ':' + $q }; $smi[$q] = $a } } }
+  if ($f) { $script:WinClock.Restart(); foreach ($l in ((WinRun $f '--query-gpu=pci.bus_id,name,memory.total,driver_version,pcie.link.width.max,pcie.link.gen.max --format=csv,noheader,nounits' 10000) -split "`r?`n")) { $a = @($l -split ',\s*'); if ($a.Count -ge 6 -and $a[0] -match '([0-9A-F]{4}):([0-9A-F]{2}:[0-9A-F]{2}\.\d)\s*$') { $q = $Matches[2].ToLower(); if ($Matches[1] -ne '0000') { $q = $Matches[1].ToLower() + ':' + $q }; $smi[$q] = $a } } }
   $g = 0; $nv = 0; $half = ''; if ($script:WinRamGb) { $half = [math]::Floor([double]$script:WinRamGb / 2) }
   foreach ($first in $true, $false) { foreach ($d in $pci) { if ($d.kind -ne 'gpu' -or ($d.ve -eq '10de') -ne $first) { continue }
       $v = $vc[$d.id]; $s = $smi[$d.addr]; $nm = $d.name; $m = ''; $drv = ''; $uni = 'no'; if ($d.integ) { $uni = 'yes' }
@@ -332,7 +332,7 @@ function WinDiskRead {   # drives with the PCI device they hang on; fills the ta
 
 function WinDisks($disks, $pci) {
   $free = @{}; $sysd = @{}; $size = @{}; $on = @{}
-  foreach ($v in (WinCim 'Win32_LogicalDisk' 'DriveType=2 OR DriveType=3')) { if ($v -and $v.FreeSpace) { $size["$($v.DeviceID)"] = [double]$v.FreeSpace } }
+  foreach ($v in (WinCim 'Win32_LogicalDisk' 'DriveType=2 OR DriveType=3')) { if ($v -and $null -ne $v.FreeSpace) { $size["$($v.DeviceID)"] = [double]$v.FreeSpace } }
   foreach ($a in (WinCim 'Win32_LogicalDiskToPartition')) { if ($a -and "$($a.Antecedent.DeviceID)" -match '#(\d+),') { $n = [int]$Matches[1]; $l = "$($a.Dependent.DeviceID)"; if (-not $on.ContainsKey($l)) { $on[$l] = @() }; if ($on[$l] -notcontains $n) { $on[$l] += $n } } }
   foreach ($l in $on.Keys) { foreach ($n in $on[$l]) { if ($l -eq $env:SystemDrive) { $sysd[$n] = 1 }; if ($on[$l].Count -eq 1 -and $size.ContainsKey($l)) { $free[$n] = [double]$free[$n] + $size[$l] } } }
   $used = 0; $rows = @()
@@ -359,7 +359,7 @@ function WinSoftware($isArm) {
     if ($ds.Count) { $n = @($ds | ForEach-Object { $q = 'another Linux'; if ($_.DistributionName -match '^(Ubuntu|Debian|kali-linux|Fedora|openSUSE|SUSE|AlmaLinux|Arch|OracleLinux|docker-desktop)') { $q = $Matches[1]; if ($_.DistributionName -match '^Ubuntu-\d\d\.\d\d$') { $q = $_.DistributionName } }; "$q (WSL $($_.Version))" }); if ($v -eq 'not installed') { $v = 'installed' }; $v = "$v, with $($n -join ', ')" } elseif ($v -ne 'not installed') { $v = "$v, no Linux in it yet" } } catch { }
   WinAdd 'sw' 'WSL' $v
   $list = @(@('Python', 'python', '--version', '^Python \d[\d.]* \('), @('git', 'git', '--version', '^Git( version.*)?$'), @('CMake', 'cmake', '--version', '^CMake'), @('Docker', 'docker', '--version', '^Docker Desktop'), @('Node', 'node', '--version', '^Node\.js'), @('Ollama', 'ollama', '--version', '^Ollama'), @('LM Studio', '', '', '^LM Studio'), @('Claude Code', 'claude', '--version', '^Claude Code'))
-  $py = ''; $late = @()   # late: programs that did not answer in time, never called "not installed"
+  $script:WinClock.Restart(); $py = ''; $late = @()   # late: programs that did not answer in time, never called "not installed"
   foreach ($p in $list) { $v = ''; $f = ''; $script:WinNoAnswer = $false
     if ($p[1]) { $f = WinFind $p[1]; if (-not $f -and $p[1] -eq 'claude') { $x = "$env:USERPROFILE\.local\bin\claude.exe"; if (Test-Path -LiteralPath $x) { $f = $x } } }
     if ($p[1] -eq 'python') { $f = ''; foreach ($x in @(@((WinFind 'python' $true), (WinFind 'py'), (WinFind 'python')) | Where-Object { $_ } | Select-Object -Unique)) { if (-not $v) { $v = WinVersion $x $p[2]; if ($v) { $py = $x } } } }

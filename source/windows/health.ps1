@@ -15,7 +15,7 @@ function Get-MpHealth {
     $bad = 0; $read = $false
     foreach ($q in @(@('Microsoft-Windows-WHEA-Logger', @(), 'Hardware faults in the system log'), @('disk', @(7, 11, 51, 153), 'Drive errors in the system log'), @('stornvme', @(11, 129), 'NVMe errors in the system log'), @('nvlddmkm', @(13, 14, 153), 'Graphics card faults in the system log'))) {
       $f = @{ LogName = 'System'; ProviderName = $q[0]; StartTime = $boot; Level = @(1, 2, 3) }; if ($q[1].Count) { $f['Id'] = $q[1] }
-      try { $c = @(Get-WinEvent -FilterHashtable $f -MaxEvents 1000 -ErrorAction Stop).Count; $read = $true; if ($c) { $bad++; MpHl $q[2] "$c" 'look' } }
+      try { $c = @(Get-WinEvent -FilterHashtable $f -MaxEvents 1000 -ErrorAction Stop).Count; $read = $true; if ($c) { $bad++; MpHl $q[2] $(if ($c -ge 1000) { '1000 or more' } else { "$c" }) 'look' } }
       catch { if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') { $read = $true } }   # other errors: this program never wrote to the log, or it cannot be read
     }
     if (-not $read) { MpHl 'Faults in the system log' 'the log cannot be read by this user' 'unknown' } elseif (-not $bad) { MpHl 'Faults in the system log' 'none since the last start' 'ok' }

@@ -632,8 +632,8 @@ lx_ram() {   # RAM sticks and slots as the BIOS lists them, without admin rights
     src=$(dmidecode -t 16,17 2>/dev/null | awk '
       /^Handle/{t=0} /^Memory Device$/{t=17; i++; d=i-1; next} /^Physical Memory Array$/{t=16; next}
       { l=$0; sub(/^[ \t]+/,"",l); k=l; sub(/:.*/,"",k); v=l; sub(/^[^:]*: ?/,"",v) }
-      t==16 && k=="Error Correction Type"{print "MEMORY_ARRAY_EC_TYPE=" v} t==16 && k=="Maximum Capacity"{split(v,a," "); printf "MEMORY_ARRAY_MAX_CAPACITY=%.0f\n",a[1]*(a[2]=="TB"?1099511627776:1073741824)}
-      t==17 && k=="Size" && v ~ /^[0-9]/{split(v,a," "); printf "MEMORY_DEVICE_%d_SIZE=%.0f\n",d,a[1]*(a[2]=="GB"?1073741824:1048576)} t==17 && k=="Size" && v !~ /^[0-9]/{print "MEMORY_DEVICE_" d "_PRESENT=0"}
+      t==16 && k=="Error Correction Type"{print "MEMORY_ARRAY_EC_TYPE=" v} t==16 && k=="Maximum Capacity"{split(v,a," "); printf "MEMORY_ARRAY_MAX_CAPACITY=%.0f\n",a[1]*(a[2]=="TB"?1099511627776:a[2]=="GB"?1073741824:a[2]=="MB"?1048576:a[2]=="kB"?1024:0)}
+      t==17 && k=="Size" && v ~ /^[0-9]/{split(v,a," "); printf "MEMORY_DEVICE_%d_SIZE=%.0f\n",d,a[1]*(a[2]=="TB"?1099511627776:a[2]=="GB"?1073741824:a[2]=="MB"?1048576:a[2]=="kB"?1024:0)} t==17 && k=="Size" && v !~ /^[0-9]/{print "MEMORY_DEVICE_" d "_PRESENT=0"}
       t==17 && k=="Locator"{print "MEMORY_DEVICE_" d "_LOCATOR=" v} t==17 && k=="Bank Locator"{print "MEMORY_DEVICE_" d "_BANK_LOCATOR=" v} t==17 && k=="Type"{print "MEMORY_DEVICE_" d "_TYPE=" v}
       t==17 && k=="Form Factor"{print "MEMORY_DEVICE_" d "_FORM_FACTOR=" v} t==17 && k=="Total Width"{print "MEMORY_DEVICE_" d "_TOTAL_WIDTH=" v+0} t==17 && k=="Data Width"{print "MEMORY_DEVICE_" d "_DATA_WIDTH=" v+0} t==17 && k=="Speed"{print "MEMORY_DEVICE_" d "_SPEED_MTS=" v+0} t==17 && (k=="Configured Memory Speed" || k=="Configured Clock Speed"){print "MEMORY_DEVICE_" d "_CONFIGURED_SPEED_MTS=" v+0}')
   fi
@@ -680,8 +680,8 @@ lx_ram() {   # RAM sticks and slots as the BIOS lists them, without admin rights
         for(c=1;c<=ncpu;c++) for(j=1;j<=q;j++) if(C[j]==c){ i=id[j]; ty=v[i,"TYPE"]; if(ty ~ /^(Unknown|Other|DRAM|RAM)$/) ty=""; ff=v[i,"FORM_FACTOR"]; sp=v[i,"CONFIGURED_SPEED_MTS"]; if(sp==""||sp==0) sp=v[i,"SPEED_MTS"]; if(sp==0) sp=""; ex=v[i,"LOCATOR"]; if(nameless(ex)) ex=""
             sol=(ff ~ /[Cc]hip|[Dd]ie/ || (ty ~ /^LPDDR/ && ff !~ /CAMM/)); st=G[j]?(sol?"soldered":"used"):"empty"
             printf "ram\tRAM %s%d\t%g\t%s\t%s\t%d\t%s\t%s\n",lett(++L),c,G[j],(G[j]?ty:""),(G[j]?sp:""),c,ex,st
-            if(G[j]){ w=v[i,"DATA_WIDTH"]+0; if(w==72||w==80) w=64; if(w==0){ w=64; if(sol) nobits=1 } bits+=w; spd=sp; anysol=anysol||sol
-              t=chan_of(v[i,"LOCATOR"],v[i,"BANK_LOCATOR"]); if(t=="") nolab=1; else if(!((c,t) in chs)){ chs[c,t]=1; nc[c]++ } } }
+            if(G[j]){ w=v[i,"DATA_WIDTH"]+0; if(w==72||w==80) w=64; if(w==0){ w=64; if(sol) nobits=1 } bits+=w; if(sp>0 && (spd=="" || sp+0<spd+0)) spd=sp; anysol=anysol||sol
+              t=chan_of(v[i,"LOCATOR"],v[i,"BANK_LOCATOR"]); if(t=="" || (t ~ /:$/ && ((c,t) in chs))) nolab=1; else if(!((c,t) in chs)){ chs[c,t]=1; nc[c]++ } } }
         chan=""; if(nch) chan=nch/ncpu; else if(!nolab && used){ chan=nc[1]; for(c=2;c<=ncpu;c++) if(nc[c]!=nc[1]) chan="" } else if(used==1) chan=1
         bw=""; if(spd>0){ if(anysol){ if(!nobits) bw=bits/8*spd/1000/ncpu } else if(chan!="") bw=chan*8*spd/1000 }
         printf "ramtotal\t%g\t%s\t%s\t%s\t%s\n",sum,(anysol?(nobits?"":sprintf("%d-bit bus",bits/ncpu)):chan),(bw?sprintf("%.1f",bw):""),ecc,(mx>=sum && !ghost?mx:"")
@@ -703,16 +703,19 @@ lx_ram() {   # RAM sticks and slots as the BIOS lists them, without admin rights
 
 lx_base() {   # the physical drives below a partition, RAID or encrypted volume
   local b=$1 s; if [ -n "$(ls "$R/sys/class/block/$b/slaves" 2>/dev/null)" ]; then for s in "$R/sys/class/block/$b/slaves"/*; do lx_base "${s##*/}"; done
-  elif [ -e "$R/sys/class/block/$b/partition" ]; then s=$(readlink -f "$R/sys/class/block/$b"); s=${s%/*}; printf '%s\n' "${s##*/}"; else printf '%s\n' "$b"; fi; }
+  elif [ -e "$R/sys/class/block/$b/partition" ]; then s=$(readlink -f "$R/sys/class/block/$b"); s=${s%/*}; lx_base "${s##*/}"; else printf '%s\n' "$b"; fi; }
 
+lx_md() {   # the RAID volumes a mounted volume lies on, also through partitions, LVM and encryption
+  local b=$1 s; if [ -e "$R/sys/class/block/$b/md/level" ]; then printf '%s\n' "$b"; elif [ -e "$R/sys/class/block/$b/partition" ]; then s=$(readlink -f "$R/sys/class/block/$b"); s=${s%/*}; lx_md "${s##*/}"
+  else for s in "$R/sys/class/block/$b/slaves"/*; do [ -e "$s" ] && lx_md "${s##*/}"; done; fi; }
 lx_mounts() {   # mounted volumes: block device, free KB, system|data, physical drives below it
   local x y p b m s all
-  { lx_t 5 df -lPk 2>/dev/null || lx_t 5 df -Pk 2>/dev/null; } | awk 'NR>1 && $1 ~ /^\/dev\// {m=$6; for(i=7;i<=NF;i++) m=m " " $i; if(!($1 in s)){s[$1]=1; print $1 "\t" $4 "\t" m}}' | while IFS="$T" read -r x y p; do
+  { lx_t 5 df -lPk 2>/dev/null || lx_t 5 df -Pk 2>/dev/null; } | awk 'NR>1 && $1 ~ /^\/dev\// {m=$6; for(i=7;i<=NF;i++) m=m " " $i; if(m ~ /^\/(boot|efi)/) next; if(!($1 in s) || m=="/" || (m=="/etc/hosts" && r[$1]!="/")){s[$1]=$4 "\t" m; r[$1]=m}} END{for(d in s) print d "\t" s[d]}' | while IFS="$T" read -r x y p; do
     b=$(readlink -f "$R$x" 2>/dev/null); b=${b##*/}; [ -n "$b" ] || b=${x##*/}
     if [ ! -e "$R/sys/class/block/$b" ]; then m=$(awk -v p="$p" '$5==p{print $3; exit}' "$R/proc/self/mountinfo" 2>/dev/null); m=$(readlink "$R/sys/dev/block/${m:-none}" 2>/dev/null); [ -n "$m" ] && b=${m##*/}; fi   # /dev/root and similar
     case $p in /|/etc/hosts) p=system;; /boot*|/efi*) continue;; *) p=data;; esac
     all=$b; for m in "$R"/sys/fs/btrfs/*/devices/"$b"; do [ -e "$m" ] && { all=""; for s in "${m%/*}"/*; do all="$all ${s##*/}"; done; }; done   # btrfs can span several drives
-    printf '%s\t%s\t%s\t%s\n' "$b" "$y" "$p" "$(for s in $all; do lx_base "$s"; done | sort -u | tr '\n' ' ')"; done
+    printf '%s\t%s\t%s\t%s\t%s\n' "$b" "$y" "$p" "$(for s in $all; do lx_base "$s"; done | sort -u | tr '\n' ' ')" "$(for s in $all; do lx_md "$s"; done | sort -u | tr '\n' ' ')"; done
 }
 
 lx_pciof() { printf '%s\n' "$1" | grep -oE '[0-9a-f]+:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]' | tail -1; }   # the last PCI address in a path
@@ -748,7 +751,7 @@ lx_disks() {   # drives, what they hang on, free space. No mount paths or volume
   for d in "$R"/sys/block/md*; do [ -r "$d/md/level" ] || continue
     n=${d##*/}; rdv lvl "$d/md/level"; rdv sz "$d/size"; [ "${sz:-0}" -gt 0 ] || continue; mem=""; for x in $(lx_base "$n" | sort -u); do b=$(lx_pciof "$(readlink -f "$R/sys/block/$x")")
       y=$(printf '%s\n' "$facts" | awk -F'\t' -v a="${b#0000:}" '$1=="slot" && $3=="NVMe" && $11==a {print $2; exit}'); [ -n "$y" ] || { y=$(readlink -f "$R/sys/block/$x"); case $y in */ata[0-9]*) y=${y#*/ata}; y="SATA ${y%%/*}";; *) y=$x;; esac; }; mem="$mem${mem:+ + }$y"; done
-    y=$(printf '%s\n' "$mounts" | awk -F'\t' -v n="$n" '$1==n{printf "%.0f\t%s",$2*1024/1e9,$3; exit}')
+    y=$(printf '%s\n' "$mounts" | awk -F'\t' -v n="$n" '{k=split($5,a," "); for(i=1;i<=k;i++) if(a[i]==n){if(r!="system") r=$3; if(k==1){f+=$2; h=1}}} END{if(r!="") printf "%s\t%s",(h?sprintf("%.0f",f*1024/1e9):""),r}')
     fact disk "RAID" "RAID ${lvl#raid} of $mem" "$(awk -v s="$sz" 'BEGIN{printf "%.0f",s*512/1e9}')" "RAID ${lvl#raid}" "$mem" "${y%%"$T"*}" "${y#*"$T"}" ""
   done
 }
@@ -809,7 +812,7 @@ lx_llama() {   # one llama.cpp build: number, what it runs on, folder
   p=$(readlink -f "$f" 2>/dev/null); p=${p:-$f}; p=${p%/*}
   x=$(lx_t 8 "$f" --version 2>&1 </dev/null | grep -oE 'build:? *[0-9]+|version: *[0-9]+' | grep -oE '[0-9]+' | tail -1)
   for x2 in cuda:CUDA hip:ROCm vulkan:Vulkan sycl:SYCL; do { ls "$p"/libggml-${x2%%:*}* >/dev/null 2>&1 || ls "${p%/*}"/lib/libggml-${x2%%:*}* >/dev/null 2>&1; } && y="$y${y:+ + }${x2#*:}"; done; y=${y:-"no graphics library found next to it"}
-  p=${f#"$h"/}; if [ "$p" != "$f" ]; then p="~/$p"; else case $p in /usr/*|/opt/*|/bin/*) ;; *) p="another folder";; esac; fi; fact sw "llama.cpp" "build ${x:-unknown}, $y, $p"
+  h=${h%/}; p=${f#"$h"/}; if [ -n "$h" ] && [ "$p" != "$f" ]; then p="~/$p"; else p=$f; case $p in /usr/*|/opt/*|/bin/*) ;; *) p="another folder";; esac; fi; fact sw "llama.cpp" "build ${x:-unknown}, $y, $p"
 }
 lx_sw() {   # programs that matter for AI work, all asked at the same time
   local f v h=$HOME p x i=0
@@ -1079,7 +1082,7 @@ mac_pci() { # arch
           root = i; while (par[root]) root = par[root]
           split(dbg[root], r, /[:(]/)
           via = (arch == "arm64") ? "soc" : (dbg[root] == "") ? "" : (r[1] + 0 == 0 && r[2] + 0 >= 18) ? "chipset" : "cpu"
-          print i "\t" root "\tslot\t" name[i] "\t" kids "\t" (kids ? sw[i] : "") "\t" (kids ? ss[i] : "") "\t" cw[i] "\t" cs[i] "\t" via "\t" slot[i] "\t" ((slot[i] in tbslot) ? "card with Thunderbolt sockets" : "") "\t" name[root] "\t0\t" sprintf("%.1f", cw[root] * rate(cs[root]))
+          print i "\t" root "\tslot\t" name[i] "\t" kids "\t" (kids && sw[i] ? sw[i] : "") "\t" (kids && sw[i] ? ss[i] : "") "\t" cw[i] "\t" cs[i] "\t" via "\t" slot[i] "\t" ((slot[i] in tbslot) ? "card with Thunderbolt sockets" : "") "\t" name[root] "\t0\t" sprintf("%.1f", cw[root] * rate(cs[root]))
         }
       }
     }'
@@ -1401,6 +1404,7 @@ mac_ram_slots() { # 1 if soldered, number of slots this model has if known
         ch = ""; if (match(m, /Channel ?[A-Z]/)) ch = substr(m, RSTART + RLENGTH - 1, 1)
         if (ch != "" && !(ch in seen)) { seen[ch] = 1; chan++ }
         if (used) { nu++; if (sp + 0 > mts) mts = sp + 0; if (ch != "" && !(ch in full)) { full[ch] = 1; filled++ } } else ne++
+        if (m == "Location") m = "not named by macOS"   # virtual Macs give this word instead of a slot name
         print "ram\tRAM " letter(++k) "1\t" (used ? gb(v[id, "Size"]) : 0) "\t" (used ? v[id, "Type"] : "") "\t" (used ? sp : "") "\t1\t" m "\t" (used ? (soldered ? "soldered" : "used") : "empty")
       }
       while (k > 0 && k < total) { ne++; print "ram\tRAM " letter(++k) "1\t0\t\t\t1\tnot listed by this macOS\tempty" }
@@ -1492,7 +1496,7 @@ mac_disks() {
         k = split(base, w, " ")
         for (j = 1; j <= k; j++) {
           f = v[id, "Free"]; if (f == "") f = v[id, "Available"]
-          if (f != "") spfree[w[j]] = 1; if (f != "" && bytes(f) > free[w[j]] + 0) free[w[j]] = bytes(f)
+          if (f != "") { spfree[w[j]] = 1; if (free[w[j]] == "" || bytes(f) > free[w[j]] + 0) free[w[j]] = bytes(f) }
           mp = v[id, "Mount Point"]; if (mp == "/" || mp == "/System/Volumes/Data") sys[w[j]] = 1
           if (phys) { proto[w[j]] = v[phys, "Protocol"]; if (v[phys, "Internal"] == "No") ext[w[j]] = 1; med[w[j]] = v[phys, "Medium Type"]; if (mod[w[j]] == "" && v[phys, "Internal"] == "Yes") mod[w[j]] = v[phys, "Device Name"] }
         }
@@ -2067,7 +2071,7 @@ health_linux() { # facts as text: names of the PCIe devices
     { printf '%s\n' "$1" | awk -F'\t' '$1=="slot" && $11!="" && $7!=""{print "N\t" $11 "\t" $2 " (" $7 ")"}'
       for y in /sys/bus/pci/devices/*; do v=$(readlink "$y"); printf '%s\n' "$v" | awk -F/ '{a=$NF; b=$(NF-1); sub(/^0000:/,"",a); sub(/^0000:/,"",b); if(b ~ /\.[0-7]$/) print "P\t" b "\t" a}'; done
       printf '%s\n' "$x" | sed 's/^0000://; s#/aer_dev_#\t#; s/:TOTAL[^ ]* /\t/' | sed 's/^/E\t/'
-    } | awk -F'\t' '$1=="N"{n[$2]=$3} $1=="P"{k[$2]=$3} $1=="E" && $4>0{ if($3=="correctable") c[$2]+=$4; else u[$2]+=$4; s[$2]=1 }
+    } | awk -F'\t' '$1=="N"{n[$2]=$3} $1=="P"{ if(!($2 in k) || ($3 in n && !(k[$2] in n))) k[$2]=$3 } $1=="E" && $4>0{ if($3=="correctable") c[$2]+=$4; else u[$2]+=$4; s[$2]=1 }
       END{ for(d in s){ x=(d in n)?n[d]:(k[d] in n)?n[k[d]]:"PCIe device " d; if(u[d]) o[x]=1; cc[x]+=c[d]; uu[x]+=u[d] }
         for(x in cc) if(cc[x]>=10 || uu[x]>0){ any=1; printf "health\tTransfer errors, %s\t%d corrected%s\tlook\n",x,cc[x],(uu[x]?", " uu[x] " not corrected":", so no data was lost by them; if the number keeps growing, reseat the part") } else few+=cc[x]
         if(!any) printf "health\tTransfer errors on PCIe\t%s\tok\n",(few?few " in total, all corrected":"none") }' | sort
@@ -2077,9 +2081,9 @@ health_linux() { # facts as text: names of the PCIe devices
   hl_smart || hl "Drive health" "the system does not tell it without admin rights" unknown
   hl_nvidia
   # the kernel log since the last start; counts only, no lines of it
-  x=$(hl_t 8 journalctl -k -b -o cat --no-pager 2>/dev/null | awk '/^Linux version/{ok=1} /NVRM: Xid/{g++} /nvme.*(timeout|resetting controller|controller is down)|I\/O error, dev (sd|nvme|mmc|md)/{d++} /\[Hardware Error\]|[Mm]achine check events logged/{m++} /^Out of memory: Killed/{o++} END{if(ok) print g+0,d+0,m+0,o+0}')
+  x=$(hl_t 8 journalctl -q -k -b -o cat --no-pager 2>/dev/null | awk '/^Linux version/{ok=1} /NVRM: Xid/{g++} /nvme.*(timeout|resetting controller|controller is down)|I\/O error, dev (sd|nvme|mmc|md)/{d++} /\[Hardware Error\]|[Mm]achine check events logged/{m++} /^Out of memory: Killed/{o++} END{if(NR) print g+0,d+0,m+0,o+0,ok+0}'; exit ${PIPESTATUS[0]}); y=$?   # y: not 0 when the time was up before the end of the log
   if [ -z "$x" ]; then hl "Faults in the system log" "the log cannot be read by this user" unknown; else set -- $x
-    [ "$1$2$3$4" = 0000 ] && hl "Faults in the system log" "none since the last start" ok
+    if [ "$1$2$3$4" = 0000 ]; then if [ "$5$y" = 10 ]; then hl "Faults in the system log" "none since the last start" ok; else hl "Faults in the system log" "none in the part of the log that could be read" unknown; fi; fi
     [ "$1" = 0 ] || hl "Graphics card faults in the log" "$1" look; [ "$2" = 0 ] || hl "Drive errors in the log" "$2" look; [ "$3" = 0 ] || hl "Processor or RAM faults in the log" "$3" look; [ "$4" = 0 ] || hl "Programs stopped because the RAM was full" "$4" look
   fi
   awk '/^SwapTotal/{t=$2} /^SwapFree/{f=$2} END{if(t) printf "health\tSwap in use\t%.1f of %.1f GB\t%s\n",(t-f)/1048576,t/1048576,((t-f)>t*0.8?"look":"ok")}' /proc/meminfo 2>/dev/null
@@ -2232,7 +2236,7 @@ more_mac() {
   MO_B=$(mo_apps "Safari:Safari" "Google Chrome:Chrome" "Firefox:Firefox" "Microsoft Edge:Edge" "Brave Browser:Brave" "Arc:Arc" "Opera:Opera" "Vivaldi:Vivaldi" | mo_join)
   MO_E=$(mo_apps "Xcode:Xcode" "Visual Studio Code:VS Code" "Cursor:Cursor" "Windsurf:Windsurf" "Zed:Zed" "IntelliJ IDEA:IntelliJ IDEA" "IntelliJ IDEA CE:IntelliJ IDEA CE" "PyCharm:PyCharm" "PyCharm CE:PyCharm CE" "CLion:CLion" "WebStorm:WebStorm")
   mo_programs; }
-mo_safe_line() { awk -F'\t' 'BEGIN{OFS="\t"} { if($4 ~ /(\047|\342\200\231)[sS]? |iPhone|iPad|MacBook/) sub(/^[^,]*,/,"a screen,",$4); print }'; }
+mo_safe_line() { awk -F'\t' 'BEGIN{OFS="\t"} { if($4 ~ /(\047|\342\200\231)[sS]?([^A-Za-z]|$)|iPhone|iPad|MacBook/ && match($4,/, [0-9]+ x [0-9]+/)) $4="a screen" substr($4,RSTART); print }'; }
 
 # ===================== REPORT =====================
 # Turns the facts into a text for an AI. Every rule below works only with facts that were read, so nothing is claimed twice or guessed.
@@ -2262,7 +2266,7 @@ report() {
   $1=="machine"{ mk=$2; mn=$3; mid=$4; mb=$5; mf=$6; my=$7 }
   $1=="os"{ on=$2; okn=$3; oa=$4; od=$5 }
   $1=="cpu"{ nc++; cn[nc]=$3; cc[nc]=$4; ct[nc]=$5; cg[nc]=$6; cl[nc]=$7; cf[nc]=$8; cd[nc]=$9; cores+=$4; threads+=$5 }
-  $1=="ram"{ nr++; rl[nr]=$2; rg[nr]=$3; ry[nr]=$4; rs[nr]=$5; rc[nr]=$6; rx[nr]=$7; rz[nr]=$8; if($8=="empty") rfree++; else { rused++; perc[$6]+=$3 } if($8=="soldered") rsol++ }
+  $1=="ram"{ nr++; rl[nr]=$2; rg[nr]=$3; ry[nr]=$4; rs[nr]=$5; rc[nr]=$6; rx[nr]=$7; rz[nr]=$8; if($8=="empty") rfree++; else { rused++; perc[$6]+=$3 } if($8=="soldered"){ rsol++; if($4 !~ /^LPDDR/) rsd++ } }
   $1=="ramtotal"{ rt=$2; rch=$3; rbw=$4; recc=$5; rmax=$6 }
   $1=="upgrade"{ nupg++; upt[nupg]=$2; upy[nupg]=$3; upd[nupg]=$4; upf[nupg]=$5 }
   $1=="more"{ nmo++; mog[nmo]=$2; mow[nmo]=$3; mot[nmo]=$4; if($2=="dev") nmd++ }
@@ -2277,6 +2281,7 @@ report() {
   $1=="x" && $2=="display"{ disp[$3]=1 }
   $1=="x" && $2=="used"{ inuse[$3]=$4 }
   END {
+    rmix=(rsol && (rused>rsol || (rfree && rsd)))   # part of the RAM is soldered, part is in slots
     problems=ENVIRON["PROFILE_PROBLEMS"]; mac=(on ~ /^(macOS|Mac OS)/); arm=(oa ~ /^(arm64|aarch64)/)
     # graphics: fill gaps from the table
     for(i=1;i<=ng;i++){ q=tolower(gn[i]); for(j=1;j<=np;j++) if(q ~ pat[j]){ sp[i]=j; break }
@@ -2301,7 +2306,7 @@ report() {
     li("Computer: " (mn!=""?mn:"name not known") (mid!="" && index(mn,mid)==0?" (" mid ")":"") (my!=""?", " my:"") (mk!="unknown"?", " mk:"") (mb!="" && index(mb,mn)==0?", board " mb:""))
     x=nc>1?nc " x ":""; li("Processor" (nc>1?"s":"") ": " x cn[1] ", " plural(cores,"core") (threads>cores?", " threads " threads":"") (cg[1]!=""?", up to " cg[1] " GHz":""))
     x=ry[1]; for(i=1;i<=nr;i++) if(rg[i]>0){ x=ry[i] (rs[i]!=""?"-" rs[i]:""); break }
-    li("RAM: " rt " GB" (x!=""?" " x:"") (recc=="yes"?" with ECC":"") (rsol?", soldered":nr?", " rused " of " nr " slots used":"") (rbw!=""?", up to " rbw " GB/s" (nc>1?" per processor":"") " (in theory)":""))
+    li("RAM: " rt " GB" (x!=""?" " x:"") (recc=="yes"?" with ECC":"") (rmix?", partly soldered, " rused-rsol " of " nr-rsol " slots used":rsol?", soldered":nr?", " rused+0 " of " nr " slots used":"") (rbw!=""?", up to " rbw " GB/s" (nc>1?" per processor":"") " (in theory)":""))
     for(i=1;i<=ng;i++) li("GPU " gi[i] ": " gn[i] (gz[i]=="yes"?", shares the RAM":gm[i]!=""?", " gm[i] " GB":gmt[i]!=""?", " gmt[i] " GB (this name exists with several sizes)":"") (gb[i]!=""?", memory speed " n0(gb[i]) " GB/s (official)":"") (gs[i]!=""?", in " gs[i]:""))
     if(!ng) li("Graphics: none found")
     for(i=1;i<=nd;i++) li("Drive: " dn[i] ", " dg[i] " GB" (dk[i]!="" && index(dn[i],dk[i])==0?", " dk[i]:"") (df_[i]!=""?", " df_[i] " GB free":"") (dr[i]!=""?", " dr[i]:""))
@@ -2309,7 +2314,7 @@ report() {
 
     h("Slots and ports: used and free")
     print "| Kind | Used | Free |"; print "|---|---|---|"
-    if(nr) print "| RAM | " (rsol?"soldered, no slots":rused+0) " | " (rsol?"":rfree+0) " |"
+    if(nr) print "| RAM | " (rmix?rused-rsol ", and part of the RAM is soldered":rsol?"soldered, no slots":rused+0) " | " (rsol && !rmix?"":rfree+0) " |"
     m=split("PCIe,NVMe,SATA,Thunderbolt,Network",kd,","); for(k=1;k<=m;k++) if(su[kd[k]]+sf[kd[k]]+sq[kd[k]]) print "| " kd[k] " | " su[kd[k]]+0 " | " sf[kd[k]]+0 (sq[kd[k]]?", not known for " sq[kd[k]]:"") " |"
     print ""; print "| Name | What is in it | Belongs to | Link | Address or printed name |"; print "|---|---|---|---|---|"
     for(i=1;i<=nr;i++) print "| " rl[i] " | " (rz[i]=="empty"?"**free**":rg[i] " GB " ry[i] (rs[i]!=""?"-" rs[i]:"") (rz[i]=="soldered"?", soldered":"")) " | CPU" rc[i] " | | " rx[i] " |"
@@ -2397,7 +2402,7 @@ report() {
     for(i=1;i<=ng;i++) if(sp[i]){ j=sp[i]; x=keep(pl[j],"FP16 BF16 FP8"); if(x!="") li("GPU " gi[i] " has no hardware support for " orl(x) ". Programs that need " (x ~ / /?"these formats":"this format") " fail or get slow; 4-bit and 8-bit GGUF models in llama.cpp work" (has(pf[j],"FP16")?", and so does FP16":"") "."); if(pc[j]!="" && pc[j]!="current") li("GPU " gi[i] " (" pa[j] ") needs CUDA toolkit " pc[j] " or older. Newer toolkits can\047t build programs for it.") }
     for(i=1;i<=ng;i++) if(gl[i]!="" && gx[i]!="" && gl[i]+0<gx[i]+0 && !mac) li("GPU " gi[i] " runs on " gl[i] " of its " gx[i] " lanes. Loading models and splitting them with RAM is slower; models that fit in its memory are hardly affected.")
     for(i=1;i<=ng;i++) for(j=1;j<=ns;j++) if(gs[i]!="" && sl[j]==gs[i] && sv[j]=="chipset") li("GPU " gi[i] " hangs on the chipset, so it shares its link with drives, USB and network.")
-    x=""; for(i=1;i<=nupg;i++) if(upt[i]=="RAM") x=upy[i]; if(rsol){ if(x=="" || x=="soldered") li("The RAM is soldered: it can\047t be upgraded.") } else if(nr && !rfree) li("All RAM slots are full: more RAM means replacing sticks.")
+    x=""; for(i=1;i<=nupg;i++) if(upt[i]=="RAM") x=upy[i]; if(rsol){ if((x=="" && !rmix) || x=="soldered") li("The RAM is soldered: it can\047t be upgraded.") } else if(nr && !rfree) li("All RAM slots are full: more RAM means replacing sticks.")
     if(rch==1 && !rsol && mk!="board" && nr>1) li("Only one RAM channel is in use. A second matching stick would about double the RAM speed.")
     if(nc && oa ~ /x86_64/ && cf[1]!="" && !has(cf[1],"avx2")) li("The processor has no AVX2: many AI programs won\047t start or run slowly.")
     for(i=1;i<=nd;i++) if(df_[i]!="" && df_[i]<40 && dr[i]!="external") li("Only " df_[i] " GB free on " (dr[i]=="system"?"the system drive":dn[i]) ".")
@@ -3410,7 +3415,7 @@ $(health_mac 2>/dev/null)
 $(more_mac 2>/dev/null)";;
     *) echo "This script reads Linux and macOS. This system calls itself: $(uname -s)." >&2; rm -f "$err"; return 1;;
   esac
-  prob=$(sed "s#$HOME#~#g" "$err" 2>/dev/null | grep -v '^$' | cut -c1-160 | head -8); [ "$err" = /dev/null ] || rm -f "$err"
+  prob=$(awk 'BEGIN{h=ENVIRON["HOME"]; if(h=="/") h=""} NF{ s=$0; o=""; if(h!="") while(i=index(s,h)){ o=o substr(s,1,i-1) "~"; s=substr(s,i+length(h)) } print substr(o s,1,160) }' "$err" 2>/dev/null | head -8); [ "$err" = /dev/null ] || rm -f "$err"
   facts=$(printf '%s\n' "$facts" | mp_boards)
   [ -z "$noup" ] || facts=$(printf '%s\n' "$facts" | grep -v "^upgrade$T")
   if [ -n "$raw" ]; then printf '%s\n' "$facts" | grep -v "^x$T"; return 0; fi

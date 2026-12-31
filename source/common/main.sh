@@ -123,7 +123,7 @@ $(health_mac 2>/dev/null)
 $(more_mac 2>/dev/null)";;
     *) echo "This script reads Linux and macOS. This system calls itself: $(uname -s)." >&2; rm -f "$err"; return 1;;
   esac
-  prob=$(sed "s#$HOME#~#g" "$err" 2>/dev/null | grep -v '^$' | cut -c1-160 | head -8); [ "$err" = /dev/null ] || rm -f "$err"
+  prob=$(awk 'BEGIN{h=ENVIRON["HOME"]; if(h=="/") h=""} NF{ s=$0; o=""; if(h!="") while(i=index(s,h)){ o=o substr(s,1,i-1) "~"; s=substr(s,i+length(h)) } print substr(o s,1,160) }' "$err" 2>/dev/null | head -8); [ "$err" = /dev/null ] || rm -f "$err"
   facts=$(printf '%s\n' "$facts" | mp_boards)
   [ -z "$noup" ] || facts=$(printf '%s\n' "$facts" | grep -v "^upgrade$T")
   if [ -n "$raw" ]; then printf '%s\n' "$facts" | grep -v "^x$T"; return 0; fi

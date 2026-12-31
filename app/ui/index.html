@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="ui.css"></head><body>
 <aside>
   <div id="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="14" fill="#1f5fa8"/><g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><rect x="21" y="21" width="22" height="22" rx="4" fill="#6fb0f5"/><path d="M27 21v-9M37 21v-9M27 52v-9M37 52v-9M21 27h-9M21 37h-9M52 27h-9M52 37h-9"/></g></svg>Machine Blueprint</div>
-  <button id="tab-plan" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg>Blueprint</button>
+  <button id="tab-plan" class="on" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg>Blueprint</button>
   <button id="tab-ask"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Questions</button>
   <button id="ram" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17a8 8 0 1 1 14 0M12 14l4-5"/></svg>Test RAM speed</button>
   <div class="gap"></div>
@@ -24,8 +24,8 @@
   <div id="ask" hidden>
     <h2>Questions about this computer</h2>
     <div id="quick"></div>
-    <div id="talk" aria-live="polite"><p id="none">Pick a question above for an answer straight from the scan, or type your own for a model running on this computer.</p></div>
-    <div id="bar"><label for="model">Port</label><select id="model"></select><button id="again">Look again</button><button id="own">Other address</button><button id="speed">Test its speed</button></div>
+    <div id="talk" aria-live="polite"><p id="none">Scan this computer first. Then pick a question, or type your own for an AI model running on this computer.</p></div>
+    <div id="bar"><label for="model">Local AI</label><select id="model"></select><button id="again">Look again</button><button id="own">Other address</button><button id="speed">Test model speed</button></div>
     <form id="ownform" hidden><input id="url" placeholder="http://127.0.0.1:8080" aria-label="Address"><input id="key" type="password" placeholder="Key, if it needs one" aria-label="Key" autocomplete="off"><button class="main">Use it</button></form>
     <form id="form"><input id="q" placeholder="For example: Can I add more RAM?" aria-label="Question" autocomplete="off"><button id="send" class="main">Ask</button></form>
   </div>

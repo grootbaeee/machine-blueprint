@@ -111,9 +111,9 @@ $MpFacts += @(Get-MpHealth)
 if ($NoUpgrade) { $MpFacts = @($MpFacts | Where-Object { $_ -notmatch '^upgrade\t' }) }
 if ($Facts) { $MpFacts | Where-Object { $_ -notmatch '^x\t' }; return }
 $MpText = Write-MachineReport -Facts $MpFacts -Table $GpuTable -Today ((Get-Date).ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)) -Problems $MpProblems
-if ($Page) { [IO.File]::WriteAllText((Join-Path (Get-Location).ProviderPath 'machine-profile.html'), (Get-MpFilledPage ((@($MpFacts | Where-Object { $_ -notmatch '^x\t' })) -join "`n") $MpText)); return }   # for the app: only the page
+if ($Page) { [IO.File]::WriteAllText((Join-Path (Get-Location -PSProvider FileSystem).ProviderPath 'machine-profile.html'), (Get-MpFilledPage ((@($MpFacts | Where-Object { $_ -notmatch '^x\t' })) -join "`n") $MpText)); return }   # for the app: only the page
 if ($Pdf) { Write-MpPdf ((@($MpFacts | Where-Object { $_ -notmatch '^x\t' })) -join "`n") $MpText; return }
 $MpText
 if (-not $NoFile) {
-  try { [IO.File]::WriteAllText((Join-Path (Get-Location).ProviderPath 'machine-profile.md'), $MpText); Write-Host '(Saved as machine-profile.md in this folder.)' } catch { Write-Host '(Could not save a copy in this folder.)' }
+  try { [IO.File]::WriteAllText((Join-Path (Get-Location -PSProvider FileSystem).ProviderPath 'machine-profile.md'), $MpText); Write-Host '(Saved as machine-profile.md in this folder.)' } catch { Write-Host '(Could not save a copy in this folder.)' }
 }

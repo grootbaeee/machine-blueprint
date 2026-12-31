@@ -208,8 +208,8 @@ lx_ram() {   # RAM sticks and slots as the BIOS lists them, without admin rights
     src=$(dmidecode -t 16,17 2>/dev/null | awk '
       /^Handle/{t=0} /^Memory Device$/{t=17; i++; d=i-1; next} /^Physical Memory Array$/{t=16; next}
       { l=$0; sub(/^[ \t]+/,"",l); k=l; sub(/:.*/,"",k); v=l; sub(/^[^:]*: ?/,"",v) }
-      t==16 && k=="Error Correction Type"{print "MEMORY_ARRAY_EC_TYPE=" v} t==16 && k=="Maximum Capacity"{split(v,a," "); printf "MEMORY_ARRAY_MAX_CAPACITY=%.0f\n",a[1]*(a[2]=="TB"?1099511627776:1073741824)}
-      t==17 && k=="Size" && v ~ /^[0-9]/{split(v,a," "); printf "MEMORY_DEVICE_%d_SIZE=%.0f\n",d,a[1]*(a[2]=="GB"?1073741824:1048576)} t==17 && k=="Size" && v !~ /^[0-9]/{print "MEMORY_DEVICE_" d "_PRESENT=0"}
+      t==16 && k=="Error Correction Type"{print "MEMORY_ARRAY_EC_TYPE=" v} t==16 && k=="Maximum Capacity"{split(v,a," "); printf "MEMORY_ARRAY_MAX_CAPACITY=%.0f\n",a[1]*(a[2]=="TB"?1099511627776:a[2]=="GB"?1073741824:a[2]=="MB"?1048576:a[2]=="kB"?1024:0)}
+      t==17 && k=="Size" && v ~ /^[0-9]/{split(v,a," "); printf "MEMORY_DEVICE_%d_SIZE=%.0f\n",d,a[1]*(a[2]=="TB"?1099511627776:a[2]=="GB"?1073741824:a[2]=="MB"?1048576:a[2]=="kB"?1024:0)} t==17 && k=="Size" && v !~ /^[0-9]/{print "MEMORY_DEVICE_" d "_PRESENT=0"}
       t==17 && k=="Locator"{print "MEMORY_DEVICE_" d "_LOCATOR=" v} t==17 && k=="Bank Locator"{print "MEMORY_DEVICE_" d "_BANK_LOCATOR=" v} t==17 && k=="Type"{print "MEMORY_DEVICE_" d "_TYPE=" v}
       t==17 && k=="Form Factor"{print "MEMORY_DEVICE_" d "_FORM_FACTOR=" v} t==17 && k=="Total Width"{print "MEMORY_DEVICE_" d "_TOTAL_WIDTH=" v+0} t==17 && k=="Data Width"{print "MEMORY_DEVICE_" d "_DATA_WIDTH=" v+0} t==17 && k=="Speed"{print "MEMORY_DEVICE_" d "_SPEED_MTS=" v+0} t==17 && (k=="Configured Memory Speed" || k=="Configured Clock Speed"){print "MEMORY_DEVICE_" d "_CONFIGURED_SPEED_MTS=" v+0}')
   fi
@@ -256,8 +256,8 @@ lx_ram() {   # RAM sticks and slots as the BIOS lists them, without admin rights
         for(c=1;c<=ncpu;c++) for(j=1;j<=q;j++) if(C[j]==c){ i=id[j]; ty=v[i,"TYPE"]; if(ty ~ /^(Unknown|Other|DRAM|RAM)$/) ty=""; ff=v[i,"FORM_FACTOR"]; sp=v[i,"CONFIGURED_SPEED_MTS"]; if(sp==""||sp==0) sp=v[i,"SPEED_MTS"]; if(sp==0) sp=""; ex=v[i,"LOCATOR"]; if(nameless(ex)) ex=""
             sol=(ff ~ /[Cc]hip|[Dd]ie/ || (ty ~ /^LPDDR/ && ff !~ /CAMM/)); st=G[j]?(sol?"soldered":"used"):"empty"
             printf "ram\tRAM %s%d\t%g\t%s\t%s\t%d\t%s\t%s\n",lett(++L),c,G[j],(G[j]?ty:""),(G[j]?sp:""),c,ex,st
-            if(G[j]){ w=v[i,"DATA_WIDTH"]+0; if(w==72||w==80) w=64; if(w==0){ w=64; if(sol) nobits=1 } bits+=w; spd=sp; anysol=anysol||sol
-              t=chan_of(v[i,"LOCATOR"],v[i,"BANK_LOCATOR"]); if(t=="") nolab=1; else if(!((c,t) in chs)){ chs[c,t]=1; nc[c]++ } } }
+            if(G[j]){ w=v[i,"DATA_WIDTH"]+0; if(w==72||w==80) w=64; if(w==0){ w=64; if(sol) nobits=1 } bits+=w; if(sp>0 && (spd=="" || sp+0<spd+0)) spd=sp; anysol=anysol||sol
+              t=chan_of(v[i,"LOCATOR"],v[i,"BANK_LOCATOR"]); if(t=="" || (t ~ /:$/ && ((c,t) in chs))) nolab=1; else if(!((c,t) in chs)){ chs[c,t]=1; nc[c]++ } } }
         chan=""; if(nch) chan=nch/ncpu; else if(!nolab && used){ chan=nc[1]; for(c=2;c<=ncpu;c++) if(nc[c]!=nc[1]) chan="" } else if(used==1) chan=1
         bw=""; if(spd>0){ if(anysol){ if(!nobits) bw=bits/8*spd/1000/ncpu } else if(chan!="") bw=chan*8*spd/1000 }
         printf "ramtotal\t%g\t%s\t%s\t%s\t%s\n",sum,(anysol?(nobits?"":sprintf("%d-bit bus",bits/ncpu)):chan),(bw?sprintf("%.1f",bw):""),ecc,(mx>=sum && !ghost?mx:"")
@@ -279,16 +279,19 @@ lx_ram() {   # RAM sticks and slots as the BIOS lists them, without admin rights
 
 lx_base() {   # the physical drives below a partition, RAID or encrypted volume
   local b=$1 s; if [ -n "$(ls "$R/sys/class/block/$b/slaves" 2>/dev/null)" ]; then for s in "$R/sys/class/block/$b/slaves"/*; do lx_base "${s##*/}"; done
-  elif [ -e "$R/sys/class/block/$b/partition" ]; then s=$(readlink -f "$R/sys/class/block/$b"); s=${s%/*}; printf '%s\n' "${s##*/}"; else printf '%s\n' "$b"; fi; }
+  elif [ -e "$R/sys/class/block/$b/partition" ]; then s=$(readlink -f "$R/sys/class/block/$b"); s=${s%/*}; lx_base "${s##*/}"; else printf '%s\n' "$b"; fi; }
 
+lx_md() {   # the RAID volumes a mounted volume lies on, also through partitions, LVM and encryption
+  local b=$1 s; if [ -e "$R/sys/class/block/$b/md/level" ]; then printf '%s\n' "$b"; elif [ -e "$R/sys/class/block/$b/partition" ]; then s=$(readlink -f "$R/sys/class/block/$b"); s=${s%/*}; lx_md "${s##*/}"
+  else for s in "$R/sys/class/block/$b/slaves"/*; do [ -e "$s" ] && lx_md "${s##*/}"; done; fi; }
 lx_mounts() {   # mounted volumes: block device, free KB, system|data, physical drives below it
   local x y p b m s all
-  { lx_t 5 df -lPk 2>/dev/null || lx_t 5 df -Pk 2>/dev/null; } | awk 'NR>1 && $1 ~ /^\/dev\// {m=$6; for(i=7;i<=NF;i++) m=m " " $i; if(!($1 in s)){s[$1]=1; print $1 "\t" $4 "\t" m}}' | while IFS="$T" read -r x y p; do
+  { lx_t 5 df -lPk 2>/dev/null || lx_t 5 df -Pk 2>/dev/null; } | awk 'NR>1 && $1 ~ /^\/dev\// {m=$6; for(i=7;i<=NF;i++) m=m " " $i; if(m ~ /^\/(boot|efi)/) next; if(!($1 in s) || m=="/" || (m=="/etc/hosts" && r[$1]!="/")){s[$1]=$4 "\t" m; r[$1]=m}} END{for(d in s) print d "\t" s[d]}' | while IFS="$T" read -r x y p; do
     b=$(readlink -f "$R$x" 2>/dev/null); b=${b##*/}; [ -n "$b" ] || b=${x##*/}
     if [ ! -e "$R/sys/class/block/$b" ]; then m=$(awk -v p="$p" '$5==p{print $3; exit}' "$R/proc/self/mountinfo" 2>/dev/null); m=$(readlink "$R/sys/dev/block/${m:-none}" 2>/dev/null); [ -n "$m" ] && b=${m##*/}; fi   # /dev/root and similar
     case $p in /|/etc/hosts) p=system;; /boot*|/efi*) continue;; *) p=data;; esac
     all=$b; for m in "$R"/sys/fs/btrfs/*/devices/"$b"; do [ -e "$m" ] && { all=""; for s in "${m%/*}"/*; do all="$all ${s##*/}"; done; }; done   # btrfs can span several drives
-    printf '%s\t%s\t%s\t%s\n' "$b" "$y" "$p" "$(for s in $all; do lx_base "$s"; done | sort -u | tr '\n' ' ')"; done
+    printf '%s\t%s\t%s\t%s\t%s\n' "$b" "$y" "$p" "$(for s in $all; do lx_base "$s"; done | sort -u | tr '\n' ' ')" "$(for s in $all; do lx_md "$s"; done | sort -u | tr '\n' ' ')"; done
 }
 
 lx_pciof() { printf '%s\n' "$1" | grep -oE '[0-9a-f]+:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]' | tail -1; }   # the last PCI address in a path
@@ -324,7 +327,7 @@ lx_disks() {   # drives, what they hang on, free space. No mount paths or volume
   for d in "$R"/sys/block/md*; do [ -r "$d/md/level" ] || continue
     n=${d##*/}; rdv lvl "$d/md/level"; rdv sz "$d/size"; [ "${sz:-0}" -gt 0 ] || continue; mem=""; for x in $(lx_base "$n" | sort -u); do b=$(lx_pciof "$(readlink -f "$R/sys/block/$x")")
       y=$(printf '%s\n' "$facts" | awk -F'\t' -v a="${b#0000:}" '$1=="slot" && $3=="NVMe" && $11==a {print $2; exit}'); [ -n "$y" ] || { y=$(readlink -f "$R/sys/block/$x"); case $y in */ata[0-9]*) y=${y#*/ata}; y="SATA ${y%%/*}";; *) y=$x;; esac; }; mem="$mem${mem:+ + }$y"; done
-    y=$(printf '%s\n' "$mounts" | awk -F'\t' -v n="$n" '$1==n{printf "%.0f\t%s",$2*1024/1e9,$3; exit}')
+    y=$(printf '%s\n' "$mounts" | awk -F'\t' -v n="$n" '{k=split($5,a," "); for(i=1;i<=k;i++) if(a[i]==n){if(r!="system") r=$3; if(k==1){f+=$2; h=1}}} END{if(r!="") printf "%s\t%s",(h?sprintf("%.0f",f*1024/1e9):""),r}')
     fact disk "RAID" "RAID ${lvl#raid} of $mem" "$(awk -v s="$sz" 'BEGIN{printf "%.0f",s*512/1e9}')" "RAID ${lvl#raid}" "$mem" "${y%%"$T"*}" "${y#*"$T"}" ""
   done
 }
@@ -385,7 +388,7 @@ lx_llama() {   # one llama.cpp build: number, what it runs on, folder
   p=$(readlink -f "$f" 2>/dev/null); p=${p:-$f}; p=${p%/*}
   x=$(lx_t 8 "$f" --version 2>&1 </dev/null | grep -oE 'build:? *[0-9]+|version: *[0-9]+' | grep -oE '[0-9]+' | tail -1)
   for x2 in cuda:CUDA hip:ROCm vulkan:Vulkan sycl:SYCL; do { ls "$p"/libggml-${x2%%:*}* >/dev/null 2>&1 || ls "${p%/*}"/lib/libggml-${x2%%:*}* >/dev/null 2>&1; } && y="$y${y:+ + }${x2#*:}"; done; y=${y:-"no graphics library found next to it"}
-  p=${f#"$h"/}; if [ "$p" != "$f" ]; then p="~/$p"; else case $p in /usr/*|/opt/*|/bin/*) ;; *) p="another folder";; esac; fi; fact sw "llama.cpp" "build ${x:-unknown}, $y, $p"
+  h=${h%/}; p=${f#"$h"/}; if [ -n "$h" ] && [ "$p" != "$f" ]; then p="~/$p"; else p=$f; case $p in /usr/*|/opt/*|/bin/*) ;; *) p="another folder";; esac; fi; fact sw "llama.cpp" "build ${x:-unknown}, $y, $p"
 }
 lx_sw() {   # programs that matter for AI work, all asked at the same time
   local f v h=$HOME p x i=0

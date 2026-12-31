@@ -472,7 +472,7 @@ function WinProps($id) {   # link, place in the tree and driver of one device; e
   try {
     if ($script:WinPnp.ContainsKey($id)) { $list = @((Invoke-CimMethod -InputObject $script:WinPnp[$id] -MethodName GetDeviceProperties -Arguments @{ devicePropertyKeys = $keys } -OperationTimeoutSec 4 -ErrorAction Stop).deviceProperties) }
   } catch { $list = @(); $slow = $_.Exception -is [TimeoutException] -or "$($_.FullyQualifiedErrorId)" -match '0x0*40004' -or $w.Elapsed.TotalSeconds -gt 3.5 }
-  if ($slow) { $script:WinLate = $true } elseif (-not $list.Count) {   # after a timeout never ask again: the next command has no time limit
+  if ($slow) { $script:WinLate = $true } elseif (-not $list.Count -and -not $script:WinLate) {   # after a timeout never ask again: the next command has no time limit
     try { $list = @(Get-PnpDeviceProperty -InstanceId $id -KeyName $keys -ErrorAction Stop) } catch { $list = @() } }
   $script:WinPropClock.Stop()
   foreach ($x in $list) { if ($x -and $null -ne $x.Data) { $h[($x.KeyName -replace '^DEVPKEY_(Device|PciDevice)_', '')] = $x.Data } }
@@ -690,7 +690,7 @@ function WinSlots($pci, $laptop) {   # cards, NVMe drives, free slots, network
 function WinGpus($pci) {
   $vc = @{}; $other = @(); foreach ($v in (WinCim 'Win32_VideoController')) { if ($v -and $v.PNPDeviceID) { $vc["$($v.PNPDeviceID)"] = $v; if ($v.PNPDeviceID -like 'ACPI\*') { $other += $v } } }
   $smi = @{}; $f = WinFind 'nvidia-smi'; if (-not $f) { foreach ($x in "$env:SystemRoot\System32\nvidia-smi.exe", "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe") { if (-not $f -and (Test-Path -LiteralPath $x)) { $f = $x } } }
-  if ($f) { foreach ($l in ((WinRun $f '--query-gpu=pci.bus_id,name,memory.total,driver_version,pcie.link.width.max,pcie.link.gen.max --format=csv,noheader,nounits' 10000) -split "`r?`n")) { $a = @($l -split ',\s*'); if ($a.Count -ge 6 -and $a[0] -match '([0-9A-F]{4}):([0-9A-F]{2}:[0-9A-F]{2}\.\d)\s*$') { $q = $Matches[2].ToLower(); if ($Matches[1] -ne '0000') { $q = $Matches[1].ToLower() + ':' + $q }; $smi[$q] = $a } } }
+  if ($f) { $script:WinClock.Restart(); foreach ($l in ((WinRun $f '--query-gpu=pci.bus_id,name,memory.total,driver_version,pcie.link.width.max,pcie.link.gen.max --format=csv,noheader,nounits' 10000) -split "`r?`n")) { $a = @($l -split ',\s*'); if ($a.Count -ge 6 -and $a[0] -match '([0-9A-F]{4}):([0-9A-F]{2}:[0-9A-F]{2}\.\d)\s*$') { $q = $Matches[2].ToLower(); if ($Matches[1] -ne '0000') { $q = $Matches[1].ToLower() + ':' + $q }; $smi[$q] = $a } } }
   $g = 0; $nv = 0; $half = ''; if ($script:WinRamGb) { $half = [math]::Floor([double]$script:WinRamGb / 2) }
   foreach ($first in $true, $false) { foreach ($d in $pci) { if ($d.kind -ne 'gpu' -or ($d.ve -eq '10de') -ne $first) { continue }
       $v = $vc[$d.id]; $s = $smi[$d.addr]; $nm = $d.name; $m = ''; $drv = ''; $uni = 'no'; if ($d.integ) { $uni = 'yes' }
@@ -749,7 +749,7 @@ function WinDiskRead {   # drives with the PCI device they hang on; fills the ta
 
 function WinDisks($disks, $pci) {
   $free = @{}; $sysd = @{}; $size = @{}; $on = @{}
-  foreach ($v in (WinCim 'Win32_LogicalDisk' 'DriveType=2 OR DriveType=3')) { if ($v -and $v.FreeSpace) { $size["$($v.DeviceID)"] = [double]$v.FreeSpace } }
+  foreach ($v in (WinCim 'Win32_LogicalDisk' 'DriveType=2 OR DriveType=3')) { if ($v -and $null -ne $v.FreeSpace) { $size["$($v.DeviceID)"] = [double]$v.FreeSpace } }
   foreach ($a in (WinCim 'Win32_LogicalDiskToPartition')) { if ($a -and "$($a.Antecedent.DeviceID)" -match '#(\d+),') { $n = [int]$Matches[1]; $l = "$($a.Dependent.DeviceID)"; if (-not $on.ContainsKey($l)) { $on[$l] = @() }; if ($on[$l] -notcontains $n) { $on[$l] += $n } } }
   foreach ($l in $on.Keys) { foreach ($n in $on[$l]) { if ($l -eq $env:SystemDrive) { $sysd[$n] = 1 }; if ($on[$l].Count -eq 1 -and $size.ContainsKey($l)) { $free[$n] = [double]$free[$n] + $size[$l] } } }
   $used = 0; $rows = @()
@@ -776,7 +776,7 @@ function WinSoftware($isArm) {
     if ($ds.Count) { $n = @($ds | ForEach-Object { $q = 'another Linux'; if ($_.DistributionName -match '^(Ubuntu|Debian|kali-linux|Fedora|openSUSE|SUSE|AlmaLinux|Arch|OracleLinux|docker-desktop)') { $q = $Matches[1]; if ($_.DistributionName -match '^Ubuntu-\d\d\.\d\d$') { $q = $_.DistributionName } }; "$q (WSL $($_.Version))" }); if ($v -eq 'not installed') { $v = 'installed' }; $v = "$v, with $($n -join ', ')" } elseif ($v -ne 'not installed') { $v = "$v, no Linux in it yet" } } catch { }
   WinAdd 'sw' 'WSL' $v
   $list = @(@('Python', 'python', '--version', '^Python \d[\d.]* \('), @('git', 'git', '--version', '^Git( version.*)?$'), @('CMake', 'cmake', '--version', '^CMake'), @('Docker', 'docker', '--version', '^Docker Desktop'), @('Node', 'node', '--version', '^Node\.js'), @('Ollama', 'ollama', '--version', '^Ollama'), @('LM Studio', '', '', '^LM Studio'), @('Claude Code', 'claude', '--version', '^Claude Code'))
-  $py = ''; $late = @()   # late: programs that did not answer in time, never called "not installed"
+  $script:WinClock.Restart(); $py = ''; $late = @()   # late: programs that did not answer in time, never called "not installed"
   foreach ($p in $list) { $v = ''; $f = ''; $script:WinNoAnswer = $false
     if ($p[1]) { $f = WinFind $p[1]; if (-not $f -and $p[1] -eq 'claude') { $x = "$env:USERPROFILE\.local\bin\claude.exe"; if (Test-Path -LiteralPath $x) { $f = $x } } }
     if ($p[1] -eq 'python') { $f = ''; foreach ($x in @(@((WinFind 'python' $true), (WinFind 'py'), (WinFind 'python')) | Where-Object { $_ } | Select-Object -Unique)) { if (-not $v) { $v = WinVersion $x $p[2]; if ($v) { $py = $x } } } }
@@ -871,7 +871,7 @@ function Get-MpHealth {
     $bad = 0; $read = $false
     foreach ($q in @(@('Microsoft-Windows-WHEA-Logger', @(), 'Hardware faults in the system log'), @('disk', @(7, 11, 51, 153), 'Drive errors in the system log'), @('stornvme', @(11, 129), 'NVMe errors in the system log'), @('nvlddmkm', @(13, 14, 153), 'Graphics card faults in the system log'))) {
       $f = @{ LogName = 'System'; ProviderName = $q[0]; StartTime = $boot; Level = @(1, 2, 3) }; if ($q[1].Count) { $f['Id'] = $q[1] }
-      try { $c = @(Get-WinEvent -FilterHashtable $f -MaxEvents 1000 -ErrorAction Stop).Count; $read = $true; if ($c) { $bad++; MpHl $q[2] "$c" 'look' } }
+      try { $c = @(Get-WinEvent -FilterHashtable $f -MaxEvents 1000 -ErrorAction Stop).Count; $read = $true; if ($c) { $bad++; MpHl $q[2] $(if ($c -ge 1000) { '1000 or more' } else { "$c" }) 'look' } }
       catch { if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') { $read = $true } }   # other errors: this program never wrote to the log, or it cannot be read
     }
     if (-not $read) { MpHl 'Faults in the system log' 'the log cannot be read by this user' 'unknown' } elseif (-not $bad) { MpHl 'Faults in the system log' 'none since the last start' 'ok' }
@@ -2038,7 +2038,7 @@ function Write-MachineReport {
   $dot = 0
   $mk = $mn = $mid = $mb = $mf = $my = $on = $okn = $oa = $od = $rt = $rch = $rbw = $recc = $rmax = ''
   $cores = $threads = $rused = ''   # awk prints these as nothing when no line was counted
-  $np = $nc = $nr = $ng = $ns = $nd = $nh = $nw = $nt = $nu = $rfree = $rsol = 0
+  $np = $nc = $nr = $ng = $ns = $nd = $nh = $nw = $nt = $nu = $rfree = $rsol = $rsd = 0
   $pat = @{}; $pb = @{}; $pa = @{}; $pf = @{}; $pl = @{}; $pc = @{}; $pn = @{}; $pm = @{}
   $cn = @{}; $cc = @{}; $ct = @{}; $cg = @{}; $cl = @{}; $cf = @{}; $cd = @{}
   $rl = @{}; $rg = @{}; $ry = @{}; $rs = @{}; $rc = @{}; $rx = @{}; $rz = @{}
@@ -2072,7 +2072,7 @@ function Write-MachineReport {
       'ram' {
         $nr++; $rl[$nr] = $v[2]; $rg[$nr] = $v[3]; $ry[$nr] = $v[4]; $rs[$nr] = $v[5]; $rc[$nr] = $v[6]; $rx[$nr] = $v[7]; $rz[$nr] = $v[8]
         if ($v[8] -ceq 'empty') { $rfree++ } else { $rused = (RepNum $rused) + 1 }
-        if ($v[8] -ceq 'soldered') { $rsol++ }
+        if ($v[8] -ceq 'soldered') { $rsol++; if ($v[4] -cnotmatch '^LPDDR') { $rsd++ } }
       }
       'ramtotal' { $rt = $v[2]; $rch = $v[3]; $rbw = $v[4]; $recc = $v[5]; $rmax = $v[6] }
       'upgrade' { $nupg++; $upt[$nupg] = $v[2]; $upy[$nupg] = $v[3]; $upd[$nupg] = $v[4]; $upf[$nupg] = $v[5] }
@@ -2177,8 +2177,10 @@ function Write-MachineReport {
   $s = "RAM: $rt GB"
   if ($x) { $s += " $x" }
   if ($recc -ceq 'yes') { $s += ' with ECC' }
-  if ($rsol) { $s += ', soldered' }
-  elseif ($nr) { $s += ", $(RepStr $rused) of $nr slots used" }
+  $rmix = $rsol -and ((RepNum $rused) -gt $rsol -or ($rfree -and $rsd))   # part of the RAM is soldered, part is in slots
+  if ($rmix) { $s += ", partly soldered, $((RepNum $rused) - $rsol) of $($nr - $rsol) slots used" }
+  elseif ($rsol) { $s += ', soldered' }
+  elseif ($nr) { $s += ", $(RepStr (RepNum $rused)) of $nr slots used" }
   $y = ''
   if ($nc -gt 1) { $y = ' per processor' }
   if ($rbw) { $s += ", up to $rbw GB/s$y (in theory)" }
@@ -2207,7 +2209,8 @@ function Write-MachineReport {
   RepH 'Slots and ports: used and free'
   RepOut '| Kind | Used | Free |'
   RepOut '|---|---|---|'
-  if ($rsol) { RepOut '| RAM | soldered, no slots |  |' }
+  if ($rmix) { RepOut "| RAM | $((RepNum $rused) - $rsol), and part of the RAM is soldered | $rfree |" }
+  elseif ($rsol) { RepOut '| RAM | soldered, no slots |  |' }
   elseif ($nr) { RepOut "| RAM | $(RepStr (RepNum $rused)) | $rfree |" }
   foreach ($k in 'PCIe', 'NVMe', 'SATA', 'Thunderbolt', 'Network') {
     if ([int]$su[$k] + [int]$sf[$k] + [int]$sq[$k]) { $x = ''; if ([int]$sq[$k]) { $x = ", not known for $([int]$sq[$k])" }; RepOut "| $k | $([int]$su[$k]) | $([int]$sf[$k])$x |" }
@@ -2547,7 +2550,7 @@ function Write-MachineReport {
   }
   $x = ''
   for ($i = 1; $i -le $nupg; $i++) { if ($upt[$i] -ceq 'RAM') { $x = $upy[$i] } }
-  if ($rsol) { if (!$x -or $x -ceq 'soldered') { RepLi "The RAM is soldered: it can't be upgraded." } }
+  if ($rsol) { if ((!$x -and !$rmix) -or $x -ceq 'soldered') { RepLi "The RAM is soldered: it can't be upgraded." } }
   elseif ($nr -and !$rfree) { RepLi 'All RAM slots are full: more RAM means replacing sticks.' }
   if ((RepEq $rch 1) -and !$rsol -and $mk -cne 'board' -and $nr -gt 1) { RepLi 'Only one RAM channel is in use. A second matching stick would about double the RAM speed.' }
   if ($nc -and $oa -cmatch 'x86_64' -and $cf[1] -and !(RepHas $cf[1] 'avx2')) { RepLi "The processor has no AVX2: many AI programs won't start or run slowly." }
@@ -3606,9 +3609,9 @@ $MpFacts += @(Get-MpHealth)
 if ($NoUpgrade) { $MpFacts = @($MpFacts | Where-Object { $_ -notmatch '^upgrade\t' }) }
 if ($Facts) { $MpFacts | Where-Object { $_ -notmatch '^x\t' }; return }
 $MpText = Write-MachineReport -Facts $MpFacts -Table $GpuTable -Today ((Get-Date).ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)) -Problems $MpProblems
-if ($Page) { [IO.File]::WriteAllText((Join-Path (Get-Location).ProviderPath 'machine-profile.html'), (Get-MpFilledPage ((@($MpFacts | Where-Object { $_ -notmatch '^x\t' })) -join "`n") $MpText)); return }   # for the app: only the page
+if ($Page) { [IO.File]::WriteAllText((Join-Path (Get-Location -PSProvider FileSystem).ProviderPath 'machine-profile.html'), (Get-MpFilledPage ((@($MpFacts | Where-Object { $_ -notmatch '^x\t' })) -join "`n") $MpText)); return }   # for the app: only the page
 if ($Pdf) { Write-MpPdf ((@($MpFacts | Where-Object { $_ -notmatch '^x\t' })) -join "`n") $MpText; return }
 $MpText
 if (-not $NoFile) {
-  try { [IO.File]::WriteAllText((Join-Path (Get-Location).ProviderPath 'machine-profile.md'), $MpText); Write-Host '(Saved as machine-profile.md in this folder.)' } catch { Write-Host '(Could not save a copy in this folder.)' }
+  try { [IO.File]::WriteAllText((Join-Path (Get-Location -PSProvider FileSystem).ProviderPath 'machine-profile.md'), $MpText); Write-Host '(Saved as machine-profile.md in this folder.)' } catch { Write-Host '(Could not save a copy in this folder.)' }
 }

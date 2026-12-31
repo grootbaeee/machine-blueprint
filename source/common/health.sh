@@ -47,7 +47,7 @@ health_linux() { # facts as text: names of the PCIe devices
     { printf '%s\n' "$1" | awk -F'\t' '$1=="slot" && $11!="" && $7!=""{print "N\t" $11 "\t" $2 " (" $7 ")"}'
       for y in /sys/bus/pci/devices/*; do v=$(readlink "$y"); printf '%s\n' "$v" | awk -F/ '{a=$NF; b=$(NF-1); sub(/^0000:/,"",a); sub(/^0000:/,"",b); if(b ~ /\.[0-7]$/) print "P\t" b "\t" a}'; done
       printf '%s\n' "$x" | sed 's/^0000://; s#/aer_dev_#\t#; s/:TOTAL[^ ]* /\t/' | sed 's/^/E\t/'
-    } | awk -F'\t' '$1=="N"{n[$2]=$3} $1=="P"{k[$2]=$3} $1=="E" && $4>0{ if($3=="correctable") c[$2]+=$4; else u[$2]+=$4; s[$2]=1 }
+    } | awk -F'\t' '$1=="N"{n[$2]=$3} $1=="P"{ if(!($2 in k) || ($3 in n && !(k[$2] in n))) k[$2]=$3 } $1=="E" && $4>0{ if($3=="correctable") c[$2]+=$4; else u[$2]+=$4; s[$2]=1 }
       END{ for(d in s){ x=(d in n)?n[d]:(k[d] in n)?n[k[d]]:"PCIe device " d; if(u[d]) o[x]=1; cc[x]+=c[d]; uu[x]+=u[d] }
         for(x in cc) if(cc[x]>=10 || uu[x]>0){ any=1; printf "health\tTransfer errors, %s\t%d corrected%s\tlook\n",x,cc[x],(uu[x]?", " uu[x] " not corrected":", so no data was lost by them; if the number keeps growing, reseat the part") } else few+=cc[x]
         if(!any) printf "health\tTransfer errors on PCIe\t%s\tok\n",(few?few " in total, all corrected":"none") }' | sort
@@ -57,9 +57,9 @@ health_linux() { # facts as text: names of the PCIe devices
   hl_smart || hl "Drive health" "the system does not tell it without admin rights" unknown
   hl_nvidia
   # the kernel log since the last start; counts only, no lines of it
-  x=$(hl_t 8 journalctl -k -b -o cat --no-pager 2>/dev/null | awk '/^Linux version/{ok=1} /NVRM: Xid/{g++} /nvme.*(timeout|resetting controller|controller is down)|I\/O error, dev (sd|nvme|mmc|md)/{d++} /\[Hardware Error\]|[Mm]achine check events logged/{m++} /^Out of memory: Killed/{o++} END{if(ok) print g+0,d+0,m+0,o+0}')
+  x=$(hl_t 8 journalctl -q -k -b -o cat --no-pager 2>/dev/null | awk '/^Linux version/{ok=1} /NVRM: Xid/{g++} /nvme.*(timeout|resetting controller|controller is down)|I\/O error, dev (sd|nvme|mmc|md)/{d++} /\[Hardware Error\]|[Mm]achine check events logged/{m++} /^Out of memory: Killed/{o++} END{if(NR) print g+0,d+0,m+0,o+0,ok+0}'; exit ${PIPESTATUS[0]}); y=$?   # y: not 0 when the time was up before the end of the log
   if [ -z "$x" ]; then hl "Faults in the system log" "the log cannot be read by this user" unknown; else set -- $x
-    [ "$1$2$3$4" = 0000 ] && hl "Faults in the system log" "none since the last start" ok
+    if [ "$1$2$3$4" = 0000 ]; then if [ "$5$y" = 10 ]; then hl "Faults in the system log" "none since the last start" ok; else hl "Faults in the system log" "none in the part of the log that could be read" unknown; fi; fi
     [ "$1" = 0 ] || hl "Graphics card faults in the log" "$1" look; [ "$2" = 0 ] || hl "Drive errors in the log" "$2" look; [ "$3" = 0 ] || hl "Processor or RAM faults in the log" "$3" look; [ "$4" = 0 ] || hl "Programs stopped because the RAM was full" "$4" look
   fi
   awk '/^SwapTotal/{t=$2} /^SwapFree/{f=$2} END{if(t) printf "health\tSwap in use\t%.1f of %.1f GB\t%s\n",(t-f)/1048576,t/1048576,((t-f)>t*0.8?"look":"ok")}' /proc/meminfo 2>/dev/null

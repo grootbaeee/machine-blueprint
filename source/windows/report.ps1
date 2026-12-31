@@ -161,7 +161,7 @@ function Write-MachineReport {
   $dot = 0
   $mk = $mn = $mid = $mb = $mf = $my = $on = $okn = $oa = $od = $rt = $rch = $rbw = $recc = $rmax = ''
   $cores = $threads = $rused = ''   # awk prints these as nothing when no line was counted
-  $np = $nc = $nr = $ng = $ns = $nd = $nh = $nw = $nt = $nu = $rfree = $rsol = 0
+  $np = $nc = $nr = $ng = $ns = $nd = $nh = $nw = $nt = $nu = $rfree = $rsol = $rsd = 0
   $pat = @{}; $pb = @{}; $pa = @{}; $pf = @{}; $pl = @{}; $pc = @{}; $pn = @{}; $pm = @{}
   $cn = @{}; $cc = @{}; $ct = @{}; $cg = @{}; $cl = @{}; $cf = @{}; $cd = @{}
   $rl = @{}; $rg = @{}; $ry = @{}; $rs = @{}; $rc = @{}; $rx = @{}; $rz = @{}
@@ -195,7 +195,7 @@ function Write-MachineReport {
       'ram' {
         $nr++; $rl[$nr] = $v[2]; $rg[$nr] = $v[3]; $ry[$nr] = $v[4]; $rs[$nr] = $v[5]; $rc[$nr] = $v[6]; $rx[$nr] = $v[7]; $rz[$nr] = $v[8]
         if ($v[8] -ceq 'empty') { $rfree++ } else { $rused = (RepNum $rused) + 1 }
-        if ($v[8] -ceq 'soldered') { $rsol++ }
+        if ($v[8] -ceq 'soldered') { $rsol++; if ($v[4] -cnotmatch '^LPDDR') { $rsd++ } }
       }
       'ramtotal' { $rt = $v[2]; $rch = $v[3]; $rbw = $v[4]; $recc = $v[5]; $rmax = $v[6] }
       'upgrade' { $nupg++; $upt[$nupg] = $v[2]; $upy[$nupg] = $v[3]; $upd[$nupg] = $v[4]; $upf[$nupg] = $v[5] }
@@ -300,8 +300,10 @@ function Write-MachineReport {
   $s = "RAM: $rt GB"
   if ($x) { $s += " $x" }
   if ($recc -ceq 'yes') { $s += ' with ECC' }
-  if ($rsol) { $s += ', soldered' }
-  elseif ($nr) { $s += ", $(RepStr $rused) of $nr slots used" }
+  $rmix = $rsol -and ((RepNum $rused) -gt $rsol -or ($rfree -and $rsd))   # part of the RAM is soldered, part is in slots
+  if ($rmix) { $s += ", partly soldered, $((RepNum $rused) - $rsol) of $($nr - $rsol) slots used" }
+  elseif ($rsol) { $s += ', soldered' }
+  elseif ($nr) { $s += ", $(RepStr (RepNum $rused)) of $nr slots used" }
   $y = ''
   if ($nc -gt 1) { $y = ' per processor' }
   if ($rbw) { $s += ", up to $rbw GB/s$y (in theory)" }
@@ -330,7 +332,8 @@ function Write-MachineReport {
   RepH 'Slots and ports: used and free'
   RepOut '| Kind | Used | Free |'
   RepOut '|---|---|---|'
-  if ($rsol) { RepOut '| RAM | soldered, no slots |  |' }
+  if ($rmix) { RepOut "| RAM | $((RepNum $rused) - $rsol), and part of the RAM is soldered | $rfree |" }
+  elseif ($rsol) { RepOut '| RAM | soldered, no slots |  |' }
   elseif ($nr) { RepOut "| RAM | $(RepStr (RepNum $rused)) | $rfree |" }
   foreach ($k in 'PCIe', 'NVMe', 'SATA', 'Thunderbolt', 'Network') {
     if ([int]$su[$k] + [int]$sf[$k] + [int]$sq[$k]) { $x = ''; if ([int]$sq[$k]) { $x = ", not known for $([int]$sq[$k])" }; RepOut "| $k | $([int]$su[$k]) | $([int]$sf[$k])$x |" }
@@ -670,7 +673,7 @@ function Write-MachineReport {
   }
   $x = ''
   for ($i = 1; $i -le $nupg; $i++) { if ($upt[$i] -ceq 'RAM') { $x = $upy[$i] } }
-  if ($rsol) { if (!$x -or $x -ceq 'soldered') { RepLi "The RAM is soldered: it can't be upgraded." } }
+  if ($rsol) { if ((!$x -and !$rmix) -or $x -ceq 'soldered') { RepLi "The RAM is soldered: it can't be upgraded." } }
   elseif ($nr -and !$rfree) { RepLi 'All RAM slots are full: more RAM means replacing sticks.' }
   if ((RepEq $rch 1) -and !$rsol -and $mk -cne 'board' -and $nr -gt 1) { RepLi 'Only one RAM channel is in use. A second matching stick would about double the RAM speed.' }
   if ($nc -and $oa -cmatch 'x86_64' -and $cf[1] -and !(RepHas $cf[1] 'avx2')) { RepLi "The processor has no AVX2: many AI programs won't start or run slowly." }

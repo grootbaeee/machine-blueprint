@@ -148,7 +148,7 @@ mac_pci() { # arch
           root = i; while (par[root]) root = par[root]
           split(dbg[root], r, /[:(]/)
           via = (arch == "arm64") ? "soc" : (dbg[root] == "") ? "" : (r[1] + 0 == 0 && r[2] + 0 >= 18) ? "chipset" : "cpu"
-          print i "\t" root "\tslot\t" name[i] "\t" kids "\t" (kids ? sw[i] : "") "\t" (kids ? ss[i] : "") "\t" cw[i] "\t" cs[i] "\t" via "\t" slot[i] "\t" ((slot[i] in tbslot) ? "card with Thunderbolt sockets" : "") "\t" name[root] "\t0\t" sprintf("%.1f", cw[root] * rate(cs[root]))
+          print i "\t" root "\tslot\t" name[i] "\t" kids "\t" (kids && sw[i] ? sw[i] : "") "\t" (kids && sw[i] ? ss[i] : "") "\t" cw[i] "\t" cs[i] "\t" via "\t" slot[i] "\t" ((slot[i] in tbslot) ? "card with Thunderbolt sockets" : "") "\t" name[root] "\t0\t" sprintf("%.1f", cw[root] * rate(cs[root]))
         }
       }
     }'
@@ -470,6 +470,7 @@ mac_ram_slots() { # 1 if soldered, number of slots this model has if known
         ch = ""; if (match(m, /Channel ?[A-Z]/)) ch = substr(m, RSTART + RLENGTH - 1, 1)
         if (ch != "" && !(ch in seen)) { seen[ch] = 1; chan++ }
         if (used) { nu++; if (sp + 0 > mts) mts = sp + 0; if (ch != "" && !(ch in full)) { full[ch] = 1; filled++ } } else ne++
+        if (m == "Location") m = "not named by macOS"   # virtual Macs give this word instead of a slot name
         print "ram\tRAM " letter(++k) "1\t" (used ? gb(v[id, "Size"]) : 0) "\t" (used ? v[id, "Type"] : "") "\t" (used ? sp : "") "\t1\t" m "\t" (used ? (soldered ? "soldered" : "used") : "empty")
       }
       while (k > 0 && k < total) { ne++; print "ram\tRAM " letter(++k) "1\t0\t\t\t1\tnot listed by this macOS\tempty" }
@@ -561,7 +562,7 @@ mac_disks() {
         k = split(base, w, " ")
         for (j = 1; j <= k; j++) {
           f = v[id, "Free"]; if (f == "") f = v[id, "Available"]
-          if (f != "") spfree[w[j]] = 1; if (f != "" && bytes(f) > free[w[j]] + 0) free[w[j]] = bytes(f)
+          if (f != "") { spfree[w[j]] = 1; if (free[w[j]] == "" || bytes(f) > free[w[j]] + 0) free[w[j]] = bytes(f) }
           mp = v[id, "Mount Point"]; if (mp == "/" || mp == "/System/Volumes/Data") sys[w[j]] = 1
           if (phys) { proto[w[j]] = v[phys, "Protocol"]; if (v[phys, "Internal"] == "No") ext[w[j]] = 1; med[w[j]] = v[phys, "Medium Type"]; if (mod[w[j]] == "" && v[phys, "Internal"] == "Yes") mod[w[j]] = v[phys, "Device Name"] }
         }
