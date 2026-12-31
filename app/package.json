@@ -1,7 +1,7 @@
 {
   "name": "machine-blueprint",
   "productName": "Machine Blueprint",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "Scans this computer, draws its slots and wiring, saves a PDF and answers questions about it",
   "main": "main.js",
   "private": true,

@@ -185,7 +185,8 @@ ipcMain.handle('pdf', answer(async () => {
   const r = await dialog.showSaveDialog(win, { title: 'Save the blueprint', defaultPath: path.join(app.getPath('documents'), 'computer-blueprint.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
   if (r.canceled) return ''; fs.writeFileSync(r.filePath, data); shell.showItemInFolder(r.filePath); return path.basename(r.filePath);
 }));
-ipcMain.handle('version', () => app.getVersion());
+// the version stands only in the scan engine, so the app, the report and the PDF can't differ
+ipcMain.handle('version', () => { try { return fs.readFileSync(path.join(engine, 'machine-profile.sh'), 'utf8').slice(0, 300).match(/, version (\S+)/)[1]; } catch { return 'not known'; } });
 ipcMain.handle('models', answer(models));
 ipcMain.handle('custom', answer((e, a) => { custom = a && a.url ? { name: 'My address', url: local(a.url), key: String(a.key || '') } : null; return models(); }));
 ipcMain.handle('ask', answer(ask));

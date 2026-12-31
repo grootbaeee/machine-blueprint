@@ -25,7 +25,7 @@ api.version().then(v => { $('ver').textContent = 'Version ' + v + ', always offl
 $('pdf').onclick = async () => { $('pdf').disabled = true; state('Making the PDF ...'); const r = await api.pdf(); $('pdf').disabled = false; state(r.error ? 'No PDF: ' + r.error : r.ok ? 'Saved ' + r.ok : ''); };
 
 // ---- answers straight from the scan, without any AI ----
-const topics = [['What can I upgrade?', 'What you can upgrade'], ['Which models fit?', 'Which AI models it can run (estimates)'], ['What is free?', 'Slots and ports: used and free'], ['Health', 'Health'], ['Measured speed', 'Measured on this computer'], ['Weak points', 'Weak points'], ['Not known', 'Not known']];
+const topics = [['What can I upgrade?', 'What you can upgrade'], ['Which models fit?', 'Which AI models it can run (estimates)'], ['What is free?', 'Slots and ports: used and free'], ['Health', 'Health'], ['Screen and battery', 'Screen, battery and other parts'], ['Security and graphics', 'System and graphics support'], ['Programs', 'Software'], ['Measured speed', 'Measured on this computer'], ['Weak points', 'Weak points'], ['Not known', 'Not known']];
 const section = name => { const p = ('\n' + report).split('\n## ' + name + '\n')[1]; return p ? p.split('\n## ')[0].trim() : ''; };
 function inline(el, s) { s.split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach(x => { const m = x.match(/^(\*\*|`)([\s\S]+)\1$/); if (!m) { el.append(x); return; } const b = document.createElement(m[1] === '`' ? 'code' : 'b'); b.textContent = m[2]; el.append(b); }); }
 function show(el, text) {   // tables, lists and plain lines; never as HTML
