@@ -44,12 +44,13 @@ Controller AA:BB:CC:DD:EE:FF (public)
 	Version: 0x0b (11)
 X
 fake $N code <<<"1.107.0"; fake $N java <<<'openjdk version "21.0.5" 2024-10-15'; fake $N google-chrome <<<"Google Chrome 143.0.7499.40"
+printf '#!/bin/sh\necho "needs version 8.0" >&2; exit 1\n' >"$T/$N/bin/bun"; chmod +x "$T/$N/bin/bun"   # a broken program: its version must not be made up
 O=$(run $N more_linux)
 has "more|dev|Screen 2|built-in screen, 15 inch, 2560 x 1440, 60 Hz (this screen can do 165 Hz at this resolution), no HDR"
 has "more|dev|Screen 1|DELL U2723QE, 27 inch, 3840 x 2160, 60 Hz, HDR supported"
 has "more|dev|Battery|82% of its original capacity, 310 charge cycles"; has "more|dev|Wi-Fi|Wi-Fi 6E (802.11ax)"; has "more|dev|Bluetooth|5.2"; has "more|dev|Camera|Integrated Camera"
 has "more|dev|Sound output|ALC287, a phone or wireless headset"; has "more|dev|Microphone input|ALC287, built-in microphone, a phone or wireless headset"
-has "more|sys|Last restart|1 day ago"; has "more|sys|Secure Boot|on"; has "more|sys|TPM|2.0"; has "more|gfx|Vulkan|not installed"; has "sw|Browsers|Chrome 143.0.7499.40"; has "sw|Code editors|VS Code 1.107.0"; has "sw|More developer tools|Java 21.0.5"
+has "more|sys|Last restart|1 day ago"; has "more|sys|Secure Boot|on"; has "more|sys|TPM|2.0"; has "more|gfx|Vulkan|not installed"; has "sw|Browsers|Chrome 143.0.7499.40"; has "sw|Code editors|VS Code 1.107.0"; has "sw|More developer tools|Java 21.0.5, Bun"
 not serial; not alex; not AA:BB
 # wlroots and X11: the same computer with other desktops; then no desktop at all
 rm "$T/gnome/bin/gdbus"; fake $N wlr-randr <<'X'
@@ -143,6 +144,13 @@ Audio:
         Alex’s AirPods:
 
           Output Channels: 2
+        Berta WH-1000XM5:
+
+          Output Channels: 2
+          Transport: Bluetooth
+        Null Audio Device:
+
+          Output Channels: 2
 
 Controller:
 
@@ -158,5 +166,5 @@ O=$(run $N more_mac)
 has "more|dev|Screen 1|built-in screen, 2560 x 1600"; has "more|dev|Screen 2|LG HDR 4K, 3840 x 2160, 60 Hz (this screen can do 144 Hz)"
 has "more|dev|Battery|88% of its original capacity, 214 charge cycles, macOS says: Normal"; has "more|dev|Wi-Fi|Wi-Fi 6 (802.11ax)"; has "more|dev|Bluetooth|yes, version not known"
 has "more|dev|Camera|FaceTime HD Camera, a phone or wireless headset"; has "more|dev|Sound output|MacBook Air Speakers, a phone or wireless headset"; has "more|dev|Microphone input|MacBook Air Microphone"
-has "more|sys|Last restart|8 days ago"; has "more|sys|Secure Boot|Full Security"; has "sw|Browsers|Safari 26.2"; has "sw|Code editors|VS Code 26.2"; not "alex\|secretnet\|AA:BB\|11:22"
+has "more|sys|Last restart|8 days ago"; has "more|sys|Secure Boot|Full Security"; has "sw|Browsers|Safari 26.2"; has "sw|Code editors|VS Code 26.2"; not "alex\|berta\|null audio\|secretnet\|AA:BB\|11:22"
 [ $bad = 0 ] && echo "PASS: screens, battery, wireless and programs" || { echo "--- last output"; printf '%s\n' "$O"; }; exit $bad

@@ -2075,9 +2075,9 @@ health_mac() {
 # more <TAB> dev|sys|gfx <TAB> what <TAB> value. Only what any user may read. No serial numbers, addresses, network names or names of people.
 mo() { [ -n "$3" ] && printf 'more\t%s\t%s\t%s\n' "$1" "$2" "$3"; return 0; }
 mo_join() { awk 'NF && !s[$0]++{r=r (r==""?"":", ") $0} END{print r}'; }   # lines to one line, every name once
-mo_safe() { awk '{ if($0 ~ /(\047|\342\200\231)[sS]( |$)|iPhone|iPad|AirPods|Galaxy|Pixel/) print "a phone or wireless headset"; else print }'; }   # such names often hold the name of a person
-mo_days() { awk -v s="$1" 'BEGIN{ if(s=="") exit; d=int(s/86400); print d<1?"today":d==1?"1 day ago":d " days ago" }'; }
-mo_v() { hl_t 4 "$@" 2>&1 </dev/null | head -8 | grep -oE '[0-9]+(\.[0-9]+)+' | head -1; }
+mo_safe() { awk '{ if($0 ~ /(\047|\342\200\231)[sS]?([ )]|$)|iPhone|iPad|AirPods|Galaxy|Pixel/) print "a phone or wireless headset"; else print }'; }   # such names often hold the name of a person
+mo_days() { awk -v s="$1" 'BEGIN{ if(s=="") exit; d=int(s/86400); if(d<1) print "today"; else if(d==1) print "1 day ago"; else print d " days ago" }'; }
+mo_v() { local x; x=$(hl_t 4 "$@" 2>&1 </dev/null) || return 0; printf '%s\n' "$x" | head -8 | grep -oE '[0-9]+(\.[0-9]+)+' | head -1; }
 mo_find() { # full path of a program; on a Mac never the stand-ins in /usr/bin that open an install window
   local d IFS=:
   for d in $PATH "$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.bun/bin" /opt/homebrew/bin /usr/local/bin; do
@@ -2104,7 +2104,7 @@ mo_edid() { # model|inches|HDR from the data every screen sends about itself (th
     for(i=54;i<=108;i+=18) if(!b[i] && !b[i+1] && b[i+3]==252){ m=""; for(j=i+5;j<i+18;j++){ if(b[j]==10) break; if(b[j]>31 && b[j]<127) m=m sprintf("%c",b[j]) } }
     w=b[21]; h=b[22]; if(w>18 && h>9 && !(w==160 && (h==90||h==100))) z=int(sqrt(w*w+h*h)/2.54+0.5)
     v=(b[66]+int(b[68]/16)*256)/10; if(z && b[54]+b[55]>0 && v>18 && (v>w*1.1 || v<w*0.9)) z=""   # two different sizes: one is wrong
-    for(e=128;e+127<n;e+=128) if(b[e]==2) for(i=e+4;i<e+b[e+2];i+=l+1){ l=b[i]%32; if(int(b[i]/32)==7 && b[i+1]==6) hdr=(int(b[i+2]/4)%2)?1:0 }
+    for(e=128;e+127<n;e+=128) if(b[e]==2) for(i=e+4;i<e+b[e+2] && i<e+126;i+=l+1){ l=b[i]%32; if(int(b[i]/32)==7 && b[i+1]==6) hdr=(int(b[i+2]/4)%2)?1:0 }
     gsub(/^ +| +$/,"",m); print m "|" z "|" hdr+0 }'; }
 mo_modes() { # connector|width|height|Hz now|best Hz at this size|HDR on, off or none. Asks the desktop, because only it knows the current mode
   local x=""
@@ -2191,9 +2191,10 @@ more_mac() {
   mo dev Battery "$(printf '%s\n' "$t" | awk '/^[^ ]/{s=$0} s ~ /^Power/ && /Cycle Count:/{c=$NF} s ~ /^Power/ && /Maximum Capacity:/{m=$NF} s ~ /^Power/ && /Condition:/{k=$0; sub(/.*Condition: */,"",k)} END{ if(m!="") r=m " of its original capacity"; if(c!="") r=r (r==""?"":", ") c " charge cycles"; if(k!="") r=r (r==""?"":", ") "macOS says: " k; print r }')"
   x=$(printf '%s\n' "$t" | sed -n 's/^ *Supported PHY Modes: *//p' | head -1); y=$(printf '%s\n' "$t" | grep -c '^ *Supported Channels:.*6GHz')
   case $x in *be*) x="Wi-Fi 7 (802.11be)";; *ax*) x="Wi-Fi 6 (802.11ax)"; [ "$y" -gt 0 ] && x="Wi-Fi 6E (802.11ax)";; *ac*) x="Wi-Fi 5 (802.11ac)";; *n*) x="Wi-Fi 4 (802.11n)";; *) x="";; esac; mo dev Wi-Fi "$x"
-  if printf '%s\n' "$t" | grep -q '^ *Bluetooth Controller:\|Bluetooth Low Energy Supported\|^ *Chipset: *BCM'; then x=$(printf '%s\n' "$t" | sed -n 's/^ *\(LMP Version\|Bluetooth Core Spec\): *\([0-9.]*\).*/\2/p' | head -1); [ -n "$x" ] || x=$(printf '%s\n' "$t" | sed -nE 's/^ *(LMP Version|Bluetooth Core Spec): *([0-9.]+).*/\2/p' | head -1); mo dev Bluetooth "${x:-yes, version not known}"; fi
+  if printf '%s\n' "$t" | grep -qE '^ *Bluetooth Controller:|Bluetooth Low Energy Supported|^ *Chipset: *BCM'; then x=$(printf '%s\n' "$t" | sed -nE 's/^ *(LMP Version|Bluetooth Core Spec): *([0-9.]+).*/\2/p' | head -1); mo dev Bluetooth "${x:-yes, version not known}"; fi
   mo dev Camera "$(printf '%s\n' "$t" | awk '/^[^ ]/{s=$0; next} s ~ /^Camera/ && /^    [^ ].*:$/{ gsub(/^ +|:$/,""); print }' | mo_safe | mo_join)"
-  for a in "Output:Sound output" "Input:Microphone input"; do mo dev "${a#*:}" "$(printf '%s\n' "$t" | awk -v k="${a%%:*} Channels:" '/^[^ ]/{s=$0; next} s ~ /^Audio/ && /^        [^ ].*:$/{ n=$0; gsub(/^ +|:$/,"",n) } s ~ /^Audio/ && index($0,k){ print n }' | mo_safe | mo_join)"; done
+  for a in "Output:Sound output" "Input:Microphone input"; do mo dev "${a#*:}" "$(printf '%s\n' "$t" | awk -v k="${a%%:*} Channels:" 'function out(){ if(hit && n !~ /^Null Audio/) print (bt?"a phone or wireless headset":n); hit=bt=0 }
+    /^[^ ]/{out(); s=$0; next} s ~ /^Audio/ && /^        [^ ].*:$/{ out(); n=$0; gsub(/^ +|:$/,"",n) } s ~ /^Audio/ && index($0,k){ hit=1 } s ~ /^Audio/ && /Transport: *Bluetooth/{ bt=1 } END{ out() }' | mo_safe | mo_join)"; done
   x=$(sysctl -n kern.boottime 2>/dev/null | sed -n 's/.*{ *sec = \([0-9]*\).*/\1/p'); [ -n "$x" ] && mo sys "Last restart" "$(mo_days $(( $(date +%s) - x )))"
   if [ $vm = 0 ]; then x=$(printf '%s\n' "$t" | sed -n 's/^ *Secure Boot: *//p' | head -1); mo sys "Secure Boot" "$x"
     if [ "$(uname -m)" = arm64 ] || printf '%s\n' "$t" | grep -q 'Apple T[12]'; then mo sys TPM "none, Macs use the Secure Enclave of Apple for this"; fi; fi

@@ -913,15 +913,19 @@ function WinMoreSanitizeDevName {
     param([string]$Name)
     if ([string]::IsNullOrWhiteSpace($Name)) { return '' }
     $t = $Name.Trim()
+    foreach ($b in $script:WinMorePaired) { if ($t.IndexOf($b, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return 'a phone or wireless headset' } }
     $apos = [char]0x2019
-    if ($t -match "(?i)(?:'|$apos)s(?:\b|$)" -or $t -match '(?i)(?:iPhone|iPad|AirPods|Galaxy|Pixel)') {
+    if ($t -match "(?i)(?:(?:'|$apos)s|s(?:'|$apos))(?:\W|$)" -or $t -match '(?i)(?:iPhone|iPad|AirPods|Galaxy|Pixel)') {
         return 'a phone or wireless headset'
     }
     return $t
 }
 
-function WinMoreEnsureNative {
+$script:WinMoreNoNative = $false
+function WinMoreEnsureNative {   # some virus scanners and company rules forbid this part; that is said once and the rest goes on
     if ('WinMoreNative' -as [type]) { return $true }
+    if ($script:WinMoreNoNative) { return $false }
+    $script:WinMoreNoNative = $true
     $cs = @'
 using System;
 using System.Collections.Generic;
@@ -1089,6 +1093,16 @@ public static class WinMoreNative
         public uint bitsPerColorChannel;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2
+    {
+        public DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+        public uint value;
+        public uint colorEncoding;
+        public uint bitsPerColorChannel;
+        public uint activeColorMode;
+    }
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern bool EnumDisplayDevices(string lpDevice, uint iDevNum, ref DISPLAY_DEVICE lpDisplayDevice, uint dwFlags);
 
@@ -1113,11 +1127,11 @@ public static class WinMoreNative
     [DllImport("user32.dll")]
     private static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO requestPacket);
 
+    [DllImport("user32.dll")]
+    private static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2 requestPacket);
+
     [DllImport("d3d12.dll", ExactSpelling = true)]
     private static extern int D3D12CreateDevice(IntPtr pAdapter, int minimumFeatureLevel, ref Guid riid, IntPtr ppDevice);
-
-    [DllImport("vulkan-1.dll", ExactSpelling = true)]
-    private static extern int vkEnumerateInstanceVersion(out uint pApiVersion);
 
     private static Dictionary<string, string> GetHdrMap()
     {
@@ -1154,22 +1168,25 @@ public static class WinMoreNative
                 if (DisplayConfigGetDeviceInfo(ref srcName) != 0) continue;
                 if (string.IsNullOrEmpty(srcName.viewGdiDeviceName)) continue;
 
-                DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO adv = new DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO();
-                adv.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO;
-                adv.header.size = (uint)Marshal.SizeOf(typeof(DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO));
-                adv.header.adapterId = paths[i].targetInfo.adapterId;
-                adv.header.id = paths[i].targetInfo.id;
-
-                if (DisplayConfigGetDeviceInfo(ref adv) != 0) continue;
-
                 string hdr;
-                if ((adv.value & 1u) != 0)
+                DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2 adv2 = new DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2();
+                adv2.header.type = 15;   // Windows 11 24H2 and newer: HDR and colour management apart
+                adv2.header.size = (uint)Marshal.SizeOf(typeof(DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2));
+                adv2.header.adapterId = paths[i].targetInfo.adapterId;
+                adv2.header.id = paths[i].targetInfo.id;
+                if (DisplayConfigGetDeviceInfo(ref adv2) == 0)
                 {
-                    hdr = ((adv.value & 2u) != 0) ? "HDR supported, on" : "HDR supported, off";
+                    hdr = (adv2.value & 0x10u) == 0 ? "no HDR" : (adv2.activeColorMode == 2u ? "HDR supported, on" : "HDR supported, off");
                 }
                 else
                 {
-                    hdr = "no HDR";
+                    DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO adv = new DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO();
+                    adv.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO;
+                    adv.header.size = (uint)Marshal.SizeOf(typeof(DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO));
+                    adv.header.adapterId = paths[i].targetInfo.adapterId;
+                    adv.header.id = paths[i].targetInfo.id;
+                    if (DisplayConfigGetDeviceInfo(ref adv) != 0) continue;
+                    hdr = (adv.value & 1u) == 0 ? "no HDR" : ((adv.value & 2u) != 0 ? "HDR supported, on" : "HDR supported, off");
                 }
 
                 if (!map.ContainsKey(srcName.viewGdiDeviceName))
@@ -1277,18 +1294,6 @@ public static class WinMoreNative
         catch (DllNotFoundException) { return null; }
         catch (EntryPointNotFoundException) { return ""; }
     }
-
-    public static string GetVulkanVersion()
-    {
-        try
-        {
-            uint v = 0;
-            if (vkEnumerateInstanceVersion(out v) != 0) return "1.0";
-            return ((v >> 22) & 0x7FU).ToString() + "." + ((v >> 12) & 0x3FFU).ToString() + "." + (v & 0xFFFU).ToString();
-        }
-        catch (DllNotFoundException) { return "not installed"; }
-        catch (EntryPointNotFoundException) { return "1.0"; }
-    }
 }
 '@
     Add-Type -TypeDefinition $cs -Language CSharp -ErrorAction Stop
@@ -1296,7 +1301,7 @@ public static class WinMoreNative
 }
 
 function WinMoreScreens {
-    [void](WinMoreEnsureNative)
+    if (-not (WinMoreEnsureNative)) { return }
     $screens = @([WinMoreNative]::GetScreens())
     if ($screens.Count -eq 0) { return }
 
@@ -1422,7 +1427,7 @@ function WinMoreWifi {
     if ($out -match '(?i)\b802\.11be\b') {
         WinAdd 'more' 'dev' 'Wi-Fi' 'Wi-Fi 7 (802.11be)'
     } elseif ($out -match '(?i)\b802\.11ax\b') {
-        if ($out -match '(?i)(?<![\d.,])6\s*GHz') {
+        if ($out -match '(?i)(?<![\d.,])6\s*(?:GHz|\u0413\u0413\u0446)|Wi-?Fi\s*6E\b') {
             WinAdd 'more' 'dev' 'Wi-Fi' 'Wi-Fi 6E (802.11ax)'
         } else {
             WinAdd 'more' 'dev' 'Wi-Fi' 'Wi-Fi 6 (802.11ax)'
@@ -1483,7 +1488,10 @@ function WinMoreBluetooth {
     }
 }
 
+$script:WinMorePaired = @()
 function WinMoreMediaDevices {
+    # names of paired Bluetooth devices are chosen by people, so a sound device with such a name is not named
+    $script:WinMorePaired = @(WinCim 'Win32_PnPEntity' "DeviceID LIKE 'BTH%'" | ForEach-Object { "$(WinMoreProp $_ 'Name')".Trim() } | Where-Object { $_.Length -ge 3 } | Select-Object -Unique)
     $devs = @(WinCim 'Win32_PnPEntity' "Status='OK' AND (PNPClass='Camera' OR PNPClass='Image' OR PNPClass='AudioEndpoint')")
     if ($devs.Count -eq 0) { return }
 
@@ -1502,7 +1510,7 @@ function WinMoreMediaDevices {
         $id = [string](WinMoreProp $d 'DeviceID')
         if ([string]::IsNullOrWhiteSpace($rawName)) { continue }
 
-        if ($cls -eq 'Camera' -or ($cls -eq 'Image' -and $rawName -match '(?i)(camera|webcam)')) {
+        if ($cls -eq 'Camera' -or ($cls -eq 'Image' -and $rawName -match '(?i)(cam.ra|webcam|kamera|\u043a\u0430\u043c\u0435\u0440\u0430|\u30ab\u30e1\u30e9|\u6444\u50cf|\u651d\u5f71\u6a5f|\u76f8\u6a5f|\uce74\uba54\ub77c)')) {
             $name = WinMoreSanitizeDevName $rawName
             if ($name -and $camSeen.Add($name)) { [void]$cameras.Add($name) }
         } elseif ($cls -eq 'AudioEndpoint') {
@@ -1563,10 +1571,10 @@ function WinMoreSecureBoot {
 }
 
 function WinMoreTpm {
-    $devs = @(WinCim 'Win32_PnPEntity' "PNPClass='SecurityDevices'")
+    $devs = @(WinCim 'Win32_PnPEntity' "PNPClass='SecurityDevices' AND Status='OK'")
     $found = ''
     foreach ($d in $devs) {
-        $hids = @(WinMoreProp $d 'HardwareID')
+        $hids = @(WinMoreProp $d 'HardwareID') + @(WinMoreProp $d 'CompatibleID')
         $did = [string](WinMoreProp $d 'DeviceID')
         $all = @($hids) + @($did)
         foreach ($h in $all) {
@@ -1582,7 +1590,7 @@ function WinMoreTpm {
     }
 
     if (-not $found) {
-        $fallback = @(WinCim 'Win32_PnPEntity' "DeviceID LIKE '%MSFT0101%' OR DeviceID LIKE '%PNP0C31%'")
+        $fallback = @(WinCim 'Win32_PnPEntity' "Status='OK' AND (DeviceID LIKE '%MSFT0101%' OR DeviceID LIKE '%PNP0C31%')")
         foreach ($d in $fallback) {
             $did = [string](WinMoreProp $d 'DeviceID')
             if ($did -match '(?i)MSFT0101') {
@@ -1603,22 +1611,23 @@ function WinMoreTpm {
 }
 
 function WinMoreDirectX {
-    [void](WinMoreEnsureNative)
+    if (-not (WinMoreEnsureNative)) { return }
     $lvl = [WinMoreNative]::GetD3D12FeatureLevel()
-    if ($null -eq $lvl) { return }
-    if ($lvl -ne '') {
-        WinAdd 'more' 'gfx' 'DirectX' "12, feature level $lvl"
-    } else {
-        WinAdd 'more' 'gfx' 'DirectX' '12'
-    }
+    if ([string]::IsNullOrEmpty($lvl)) { return }   # d3d12.dll is on every Windows 10 and 11, so the file alone proves nothing
+    WinAdd 'more' 'gfx' 'DirectX' "12, feature level $lvl"
 }
 
-function WinMoreVulkan {
-    [void](WinMoreEnsureNative)
-    $vk = [WinMoreNative]::GetVulkanVersion()
-    if ($vk) {
-        WinAdd 'more' 'gfx' 'Vulkan' $vk
+function WinMoreVulkan {   # version the graphics driver offers, read from its description file; no driver is started
+    $files = @()
+    foreach ($g in @(WinReg 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0*')) { $files += @(WinMoreProp $g 'VulkanDriverName') }
+    $k = WinReg 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers'
+    if ($null -ne $k) { foreach ($p in $k.PSObject.Properties) { if ($p.Name -match '\.json$' -and "$($p.Value)" -eq '0') { $files += $p.Name } } }
+    $best = $null
+    foreach ($f in $files) {
+        if ([string]::IsNullOrWhiteSpace("$f") -or -not [System.IO.File]::Exists("$f")) { continue }
+        try { if ([System.IO.File]::ReadAllText("$f") -match '"api_version"\s*:\s*"(\d+\.\d+(?:\.\d+)?)') { $v = [version]$Matches[1]; if ($null -eq $best -or $v -gt $best) { $best = $v } } } catch {}
     }
+    if ($null -ne $best) { WinAdd 'more' 'gfx' 'Vulkan' "$best" } else { WinAdd 'more' 'gfx' 'Vulkan' 'no graphics driver with Vulkan found' }
 }
 
 function WinMoreBrowsers {
@@ -1682,11 +1691,11 @@ function WinMoreEditors {
         @{ Name = 'Windsurf';      Pattern = '(?i)^Windsurf(?:\s|$)' },
         @{ Name = 'Zed';           Pattern = '(?i)^Zed(?:\s+\(User\)|\s+Editor|\s+\d|\s*$)' },
         @{ Name = 'Visual Studio'; Pattern = '(?i)^(?:Microsoft\s+)?Visual Studio (?:Community|Professional|Enterprise|Preview)(?:\s|$)' },
-        @{ Name = 'IntelliJ IDEA'; Pattern = '(?i)^IntelliJ IDEA\b' },
-        @{ Name = 'PyCharm';       Pattern = '(?i)^PyCharm\b' },
-        @{ Name = 'CLion';         Pattern = '(?i)^CLion\b' },
-        @{ Name = 'WebStorm';      Pattern = '(?i)^WebStorm\b' },
-        @{ Name = 'Rider';         Pattern = '(?i)^Rider\b' },
+        @{ Name = 'IntelliJ IDEA'; Pattern = '(?i)^(?:JetBrains\s+)?IntelliJ IDEA\b' },
+        @{ Name = 'PyCharm';       Pattern = '(?i)^(?:JetBrains\s+)?PyCharm\b' },
+        @{ Name = 'CLion';         Pattern = '(?i)^(?:JetBrains\s+)?CLion\b' },
+        @{ Name = 'WebStorm';      Pattern = '(?i)^(?:JetBrains\s+)?WebStorm\b' },
+        @{ Name = 'Rider';         Pattern = '(?i)^(?:JetBrains\s+)?Rider\b' },
         @{ Name = 'Neovim';        Pattern = '(?i)^Neovim\b' },
         @{ Name = 'Notepad++';   Pattern = '(?i)^Notepad\+\+' }
     )
@@ -1786,6 +1795,9 @@ function WinMoreDevTools {
     $found = New-Object 'System.Collections.Generic.List[string]'
     foreach ($def in $defs) {
         $path = WinFind $def.Cmd
+        if (-not $path -and $def.Cmd -eq 'conda') {   # its installer does not put it on the PATH
+            foreach ($b in $env:USERPROFILE, $env:LOCALAPPDATA, $env:ProgramData) { foreach ($c in 'miniconda3', 'anaconda3', 'miniforge3') { if (-not $path -and $b -and [System.IO.File]::Exists("$b\$c\condabin\conda.bat")) { $path = "$b\$c\condabin\conda.bat" } } }
+        }
         if (-not $path) { continue }
         if ($def.Cmd -eq 'dotnet') {
             $sdkOut = [string](WinRun $path '--list-sdks' 5000)
