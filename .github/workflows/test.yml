@@ -1,0 +1,62 @@
+# Runs the scripts on clean Linux, Windows and Mac machines and checks that a report and a PDF come out.
+# These are virtual machines: this finds crashes, not wrong hardware details.
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Report
+        run: |
+          bash machine-profile.sh
+          grep -q '## In short' machine-profile.md
+      - name: PDF
+        run: |
+          bash machine-profile.sh --pdf
+          test "$(head -c 4 machine-profile.pdf)" = '%PDF'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.os }}
+          path: |
+            machine-profile.md
+            machine-profile.html
+            machine-profile.pdf
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Report
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\machine-profile.ps1
+          if (-not (Select-String -Path machine-profile.md -Pattern '## In short' -Quiet)) { throw 'no report' }
+      - name: PDF
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\machine-profile.ps1 -Pdf
+          if (-not (Test-Path machine-profile.pdf)) { throw 'no PDF' }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows
+          path: |
+            machine-profile.md
+            machine-profile.html
+            machine-profile.pdf
